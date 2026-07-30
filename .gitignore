@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+dist
+build
+.env
+.env*.local
+dev.db
+dev.db-journal
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-journal
+data
+*.log
+tsconfig.tsbuildinfo
+.DS_Store

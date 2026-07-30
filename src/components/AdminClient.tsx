@@ -1,0 +1,564 @@
+"use client";
+
+import {
+  Check,
+  Clipboard,
+  Copy,
+  KeyRound,
+  Loader2,
+  Plus,
+  Save,
+  ServerCog,
+  Shield,
+  UserCog,
+  Users
+} from "lucide-react";
+import { FormEvent, useMemo, useState } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
+import { LogoutButton } from "@/components/LogoutButton";
+import { ThemeToggle } from "@/components/ThemeToggle";
+
+type UserStatus = "ACTIVE" | "BLOCKED" | "PENDING";
+type TenantStatus = "ACTIVE" | "BLOCKED" | "EXPIRED" | "PENDING";
+
+type AdminUser = {
+  id: string;
+  name: string;
+  email: string;
+  cpf: string | null;
+  phone: string | null;
+  role: "ADMIN" | "USER";
+  status: UserStatus;
+  createdAt: string;
+  lastLoginAt: string | null;
+  tenant: {
+    id: string;
+    name: string;
+    email: string;
+    document: string | null;
+    phone: string | null;
+    status: TenantStatus;
+    accessEndsAt: string | null;
+    kiwifySubscriptionId: string | null;
+  } | null;
+};
+
+type AdminStats = {
+  users: number;
+  activeTenants: number;
+  blockedTenants: number;
+  events: number;
+};
+
+type AdminSettings = Record<string, string | number | boolean>;
+type ApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  active: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+type UserDraftPatch = Omit<Partial<AdminUser>, "tenant"> & {
+  tenant?: Partial<NonNullable<AdminUser["tenant"]>> | null;
+};
+
+type AdminClientProps = {
+  initialUsers: AdminUser[];
+  initialStats: AdminStats;
+  initialSettings: AdminSettings;
+  initialApiKeys: ApiKey[];
+};
+
+function dateValue(date: string | null | undefined) {
+  if (!date) return "";
+  return new Date(date).toISOString().slice(0, 10);
+}
+
+export function AdminClient({ initialUsers, initialStats, initialSettings, initialApiKeys }: AdminClientProps) {
+  const [tab, setTab] = useState<"users" | "settings" | "webhook" | "api">("users");
+  const [users, setUsers] = useState(initialUsers);
+  const [settings, setSettings] = useState(initialSettings);
+  const [apiKeys, setApiKeys] = useState<ApiKey[]>(initialApiKeys);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newApiToken, setNewApiToken] = useState<string | null>(null);
+  const [webhookBusy, setWebhookBusy] = useState(false);
+  const [smtpTesting, setSmtpTesting] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const endpoint = useMemo(() => {
+    const base = String(settings["app.domain"] || "https://calculadora.agenciab16.com.br").replace(/\/$/, "");
+    return `${base}/api/webhooks/kiwify`;
+  }, [settings]);
+
+  function updateUserDraft(id: string, patch: UserDraftPatch) {
+    setUsers((current) =>
+      current.map((user) =>
+        user.id === id
+          ? {
+              ...user,
+              ...patch,
+              tenant: user.tenant && patch.tenant ? { ...user.tenant, ...patch.tenant } : user.tenant
+            }
+          : user
+      )
+    );
+  }
+
+  async function saveUser(user: AdminUser) {
+    setSavingId(user.id);
+    const password = (document.getElementById(`password-${user.id}`) as HTMLInputElement | null)?.value || "";
+    const response = await fetch(`/api/admin/users/${user.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: user.name,
+        email: user.email,
+        cpf: user.cpf || "",
+        phone: user.phone || "",
+        userStatus: user.status,
+        tenantStatus: user.tenant?.status,
+        accessEndsAt: user.tenant?.accessEndsAt ? dateValue(user.tenant.accessEndsAt) : null,
+        password
+      })
+    });
+    setSavingId(null);
+    setMessage(response.ok ? "Usuario atualizado." : "Nao foi possivel salvar o usuario.");
+    const input = document.getElementById(`password-${user.id}`) as HTMLInputElement | null;
+    if (input) input.value = "";
+  }
+
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingSettings(true);
+    const form = new FormData(event.currentTarget);
+    const smtpSecurity = String(form.get("smtp.security") || "ssl");
+    const payload = {
+      "app.domain": String(form.get("app.domain") || ""),
+      "support.whatsapp": String(form.get("support.whatsapp") || ""),
+      "kiwify.webhookToken": String(form.get("kiwify.webhookToken") || ""),
+      "smtp.host": String(form.get("smtp.host") || ""),
+      "smtp.port": Number(form.get("smtp.port") || 465),
+      "smtp.secure": smtpSecurity === "ssl",
+      "smtp.security": smtpSecurity,
+      "smtp.user": String(form.get("smtp.user") || ""),
+      "smtp.pass": String(form.get("smtp.pass") || ""),
+      "smtp.fromName": String(form.get("smtp.fromName") || ""),
+      "smtp.fromEmail": String(form.get("smtp.fromEmail") || "")
+    };
+    const response = await fetch("/api/admin/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data.settings) setSettings(data.settings);
+    setSavingSettings(false);
+    setMessage(response.ok ? "Configuracoes salvas." : "Nao foi possivel salvar as configuracoes.");
+  }
+
+  async function createUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCreating(true);
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/admin/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: String(form.get("name") || ""),
+        email: String(form.get("email") || ""),
+        cpf: String(form.get("cpf") || ""),
+        phone: String(form.get("phone") || ""),
+        accessEndsAt: String(form.get("accessEndsAt") || ""),
+        password: String(form.get("password") || "") || undefined,
+        sendEmail: form.get("sendEmail") === "on"
+      })
+    });
+    setCreating(false);
+    if (response.ok) {
+      const usersResponse = await fetch("/api/admin/users");
+      const data = await usersResponse.json();
+      setUsers(data.users || users);
+      event.currentTarget.reset();
+      setMessage("Usuario criado.");
+    } else {
+      setMessage("Nao foi possivel criar o usuario.");
+    }
+  }
+
+  async function copyEndpoint() {
+    await navigator.clipboard.writeText(endpoint);
+    setMessage("URL copiada.");
+  }
+
+  async function copyText(value: string, label = "Copiado.") {
+    await navigator.clipboard.writeText(value);
+    setMessage(label);
+  }
+
+  async function generateWebhook() {
+    setWebhookBusy(true);
+    const response = await fetch("/api/admin/webhook/config", { method: "POST" });
+    const data = await response.json().catch(() => ({}));
+    setWebhookBusy(false);
+    if (response.ok) {
+      setSettings(data.settings || settings);
+      setMessage("Webhook criado. Copie a URL e o token para a Kiwify.");
+      return;
+    }
+    setMessage(data.error || "Nao foi possivel criar o webhook.");
+  }
+
+  async function testWebhook() {
+    setWebhookBusy(true);
+    const response = await fetch("/api/admin/webhook/test", { method: "POST" });
+    const data = await response.json().catch(() => ({}));
+    setWebhookBusy(false);
+    setMessage(response.ok ? `Webhook validado com cliente teste ${data.testEmail}.` : data.error || "Falha no teste do webhook.");
+  }
+
+  async function testSmtp() {
+    setSmtpTesting(true);
+    const response = await fetch("/api/admin/settings/test-smtp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: String(settings["smtp.fromEmail"] || settings["smtp.user"] || "") || undefined })
+    });
+    const data = await response.json().catch(() => ({}));
+    setSmtpTesting(false);
+    setMessage(response.ok ? "E-mail de teste enviado." : data.error || "Nao foi possivel enviar o teste SMTP.");
+  }
+
+  async function createApiKey(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/admin/api-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: String(form.get("name") || ""),
+        scopes: ["customers:read", "customers:write"]
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) {
+      setApiKeys((current) => [data.key, ...current]);
+      setNewApiToken(data.token);
+      event.currentTarget.reset();
+      setMessage("Chave criada. Copie agora, ela nao sera exibida de novo.");
+      return;
+    }
+    setMessage(data.error || "Nao foi possivel criar a chave.");
+  }
+
+  async function revokeApiKey(key: ApiKey) {
+    const response = await fetch(`/api/admin/api-keys/${key.id}`, { method: "DELETE" });
+    if (response.ok) {
+      setApiKeys((current) => current.map((item) => (item.id === key.id ? { ...item, active: false } : item)));
+      setMessage("Chave revogada.");
+      return;
+    }
+    setMessage("Nao foi possivel revogar a chave.");
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="app-header">
+        <div className="header-brand">
+          <BrandLogo />
+          <p className="eyebrow">Painel administrativo</p>
+          <span className="subtle-text">Usuarios, assinaturas, SMTP e webhook Kiwify</span>
+        </div>
+        <div className="header-actions">
+          <ThemeToggle />
+          <LogoutButton className="btn ghost" />
+        </div>
+      </header>
+
+      <section className="stats-grid">
+        <Stat label="Clientes" value={initialStats.users} icon={<Users size={19} />} />
+        <Stat label="Ativos" value={initialStats.activeTenants} icon={<Check size={19} />} />
+        <Stat label="Bloqueados" value={initialStats.blockedTenants} icon={<Shield size={19} />} />
+        <Stat label="Webhooks" value={initialStats.events} icon={<ServerCog size={19} />} />
+      </section>
+
+      <nav className="tabs">
+        <button className={tab === "users" ? "active" : ""} type="button" onClick={() => setTab("users")}>
+          <UserCog size={18} />
+          Usuarios
+        </button>
+        <button className={tab === "settings" ? "active" : ""} type="button" onClick={() => setTab("settings")}>
+          <ServerCog size={18} />
+          Configuracoes
+        </button>
+        <button className={tab === "webhook" ? "active" : ""} type="button" onClick={() => setTab("webhook")}>
+          <KeyRound size={18} />
+          Webhook
+        </button>
+        <button className={tab === "api" ? "active" : ""} type="button" onClick={() => setTab("api")}>
+          <Copy size={18} />
+          API aberta
+        </button>
+      </nav>
+
+      {message ? <div className="toast">{message}</div> : null}
+
+      {tab === "users" ? (
+        <div className="stack animate-in">
+          <section className="panel">
+            <div className="panel-title">
+              <Plus size={18} />
+              <h2>Criar acesso manual</h2>
+            </div>
+            <form className="admin-create-grid" onSubmit={createUser}>
+              <input name="name" placeholder="Nome" required />
+              <input name="email" placeholder="E-mail" type="email" required />
+              <input name="cpf" placeholder="CPF" />
+              <input name="phone" placeholder="Telefone" />
+              <input name="accessEndsAt" type="date" />
+              <input name="password" placeholder="Senha temporaria" />
+              <label className="check-row">
+                <input name="sendEmail" type="checkbox" defaultChecked />
+                Enviar e-mail
+              </label>
+              <button className="btn primary" disabled={creating}>
+                {creating ? <Loader2 className="spin" size={17} /> : <Plus size={17} />}
+                Criar
+              </button>
+            </form>
+          </section>
+
+          <section className="panel">
+            <div className="admin-users">
+              {users.map((user) => (
+                <div className="admin-user-row" key={user.id}>
+                  <div className="user-role">
+                    <strong>{user.role}</strong>
+                    <span>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString("pt-BR") : "sem login"}</span>
+                  </div>
+                  <input value={user.name} onChange={(event) => updateUserDraft(user.id, { name: event.target.value })} />
+                  <input value={user.email} onChange={(event) => updateUserDraft(user.id, { email: event.target.value })} />
+                  <input value={user.cpf || ""} placeholder="CPF" onChange={(event) => updateUserDraft(user.id, { cpf: event.target.value })} />
+                  <input value={user.phone || ""} placeholder="Telefone" onChange={(event) => updateUserDraft(user.id, { phone: event.target.value })} />
+                  <select value={user.status} onChange={(event) => updateUserDraft(user.id, { status: event.target.value as UserStatus })}>
+                    <option value="ACTIVE">Ativo</option>
+                    <option value="BLOCKED">Bloqueado</option>
+                    <option value="PENDING">Pendente</option>
+                  </select>
+                  {user.tenant ? (
+                    <>
+                      <select
+                        value={user.tenant.status}
+                        onChange={(event) => updateUserDraft(user.id, { tenant: { status: event.target.value as TenantStatus } })}
+                      >
+                        <option value="ACTIVE">Tenant ativo</option>
+                        <option value="BLOCKED">Tenant bloqueado</option>
+                        <option value="EXPIRED">Tenant vencido</option>
+                        <option value="PENDING">Tenant pendente</option>
+                      </select>
+                      <input
+                        type="date"
+                        value={dateValue(user.tenant.accessEndsAt)}
+                        onChange={(event) =>
+                          updateUserDraft(user.id, {
+                            tenant: {
+                              accessEndsAt: event.target.value ? new Date(event.target.value).toISOString() : null
+                            }
+                          })
+                        }
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <span className="muted-cell">Admin</span>
+                      <span className="muted-cell">Sem vencimento</span>
+                    </>
+                  )}
+                  <input id={`password-${user.id}`} placeholder="Nova senha" />
+                  <button className="icon-btn" type="button" onClick={() => saveUser(user)} aria-label="Salvar usuario">
+                    {savingId === user.id ? <span className="mini-loader" /> : <Save size={16} />}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {tab === "settings" ? (
+        <section className="panel animate-in">
+          <div className="panel-title">
+            <ServerCog size={18} />
+            <h2>SMTP Google Workspace</h2>
+          </div>
+          <form className="settings-grid" onSubmit={saveSettings}>
+            <label className="field">
+              <span>Dominio</span>
+              <input name="app.domain" defaultValue={String(settings["app.domain"] || "")} />
+            </label>
+            <label className="field">
+              <span>WhatsApp suporte</span>
+              <input name="support.whatsapp" defaultValue={String(settings["support.whatsapp"] || "")} placeholder="5599999999999" />
+            </label>
+            <label className="field">
+              <span>SMTP host</span>
+              <input name="smtp.host" defaultValue={String(settings["smtp.host"] || "")} />
+            </label>
+            <label className="field">
+              <span>SMTP porta</span>
+              <input name="smtp.port" type="number" defaultValue={Number(settings["smtp.port"] || 465)} />
+            </label>
+            <label className="field">
+              <span>Seguranca</span>
+              <select name="smtp.security" defaultValue={String(settings["smtp.security"] || (settings["smtp.secure"] ? "ssl" : "tls"))}>
+                <option value="ssl">SSL</option>
+                <option value="tls">TLS / STARTTLS</option>
+                <option value="none">Sem seguranca</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>SMTP usuario</span>
+              <input name="smtp.user" defaultValue={String(settings["smtp.user"] || "")} />
+            </label>
+            <label className="field">
+              <span>SMTP senha</span>
+              <input name="smtp.pass" type="password" defaultValue={String(settings["smtp.pass"] || "")} />
+            </label>
+            <label className="field">
+              <span>Nome remetente</span>
+              <input name="smtp.fromName" defaultValue={String(settings["smtp.fromName"] || "")} />
+            </label>
+            <label className="field">
+              <span>E-mail remetente</span>
+              <input name="smtp.fromEmail" defaultValue={String(settings["smtp.fromEmail"] || "")} />
+            </label>
+            <button className="btn primary" disabled={savingSettings}>
+              {savingSettings ? <Loader2 className="spin" size={17} /> : <Save size={17} />}
+              Salvar configuracoes
+            </button>
+            <button className="btn ghost" type="button" disabled={smtpTesting} onClick={testSmtp}>
+              {smtpTesting ? <Loader2 className="spin" size={17} /> : <ServerCog size={17} />}
+              Testar SMTP
+            </button>
+          </form>
+        </section>
+      ) : null}
+
+      {tab === "webhook" ? (
+        <section className="panel webhook-panel animate-in">
+          <div className="panel-title">
+            <KeyRound size={18} />
+            <h2>Endpoint Kiwify</h2>
+          </div>
+          <p className="panel-copy">
+            Gere o webhook aqui e cadastre estes dados na Kiwify. Quando chegar `compra_aprovada` ou `subscription_renewed`, o sistema cria ou reativa o cliente e envia o e-mail de acesso.
+          </p>
+          <div className="copy-row">
+            <code>{endpoint}</code>
+            <button className="btn ghost" type="button" onClick={copyEndpoint}>
+              <Clipboard size={17} />
+              Copiar
+            </button>
+          </div>
+          <div className="copy-row">
+            <code>{String(settings["kiwify.webhookToken"] || "Token ainda nao gerado")}</code>
+            <button className="btn ghost" type="button" onClick={() => copyText(String(settings["kiwify.webhookToken"] || ""), "Token copiado.")}>
+              <Clipboard size={17} />
+              Copiar token
+            </button>
+          </div>
+          <div className="panel-footer start">
+            <button className="btn primary" type="button" disabled={webhookBusy} onClick={generateWebhook}>
+              {webhookBusy ? <Loader2 className="spin" size={17} /> : <KeyRound size={17} />}
+              Criar webhook
+            </button>
+            <button className="btn ghost" type="button" disabled={webhookBusy} onClick={testWebhook}>
+              {webhookBusy ? <Loader2 className="spin" size={17} /> : <ServerCog size={17} />}
+              Testar webhook
+            </button>
+          </div>
+          <div className="trigger-list">
+            {["compra_aprovada", "subscription_renewed", "subscription_canceled", "subscription_late", "compra_reembolsada", "chargeback"].map(
+              (trigger) => (
+                <span key={trigger}>{trigger}</span>
+              )
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      {tab === "api" ? (
+        <section className="panel webhook-panel animate-in">
+          <div className="panel-title">
+            <Copy size={18} />
+            <h2>API aberta</h2>
+          </div>
+          <p className="panel-copy">
+            Use uma chave Bearer para criar, consultar, bloquear ou reativar clientes por integrações externas.
+          </p>
+          <form className="api-key-form" onSubmit={createApiKey}>
+            <input name="name" placeholder="Nome da integracao. Ex.: Parceiro externo" required />
+            <button className="btn primary">
+              <Plus size={17} />
+              Criar chave
+            </button>
+          </form>
+          {newApiToken ? (
+            <div className="secret-box">
+              <span>Copie esta chave agora</span>
+              <code>{newApiToken}</code>
+              <button className="btn ghost" type="button" onClick={() => copyText(newApiToken, "Chave copiada.")}>
+                <Clipboard size={17} />
+                Copiar chave
+              </button>
+            </div>
+          ) : null}
+          <div className="api-doc-grid">
+            <div>
+              <strong>Criar cliente</strong>
+              <code>{`POST ${String(settings["app.domain"] || "https://calculadora.agenciab16.com.br").replace(/\/$/, "")}/api/public/v1/customers`}</code>
+            </div>
+            <div>
+              <strong>Consultar clientes</strong>
+              <code>{`GET ${String(settings["app.domain"] || "https://calculadora.agenciab16.com.br").replace(/\/$/, "")}/api/public/v1/customers?email=cliente@email.com`}</code>
+            </div>
+            <div>
+              <strong>Header</strong>
+              <code>Authorization: Bearer SUA_CHAVE_API</code>
+            </div>
+          </div>
+          <div className="api-keys">
+            {apiKeys.map((key) => (
+              <div className="api-key-row" key={key.id}>
+                <div>
+                  <strong>{key.name}</strong>
+                  <span>{key.prefix}... · {key.scopes.join(", ")}</span>
+                </div>
+                <span className={key.active ? "status-pill active" : "status-pill blocked"}>{key.active ? "Ativa" : "Revogada"}</span>
+                <span>{key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString("pt-BR") : "sem uso"}</span>
+                <button className="btn ghost" type="button" disabled={!key.active} onClick={() => revokeApiKey(key)}>
+                  Revogar
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </main>
+  );
+}
+
+function Stat({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+  return (
+    <div className="stat-card">
+      <span>{icon}</span>
+      <div>
+        <strong>{value}</strong>
+        <p>{label}</p>
+      </div>
+    </div>
+  );
+}

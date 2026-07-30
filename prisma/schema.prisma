@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum TenantStatus {
+  ACTIVE
+  BLOCKED
+  EXPIRED
+  PENDING
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+  PENDING
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+model Tenant {
+  id                    String       @id @default(cuid())
+  name                  String
+  email                 String       @unique
+  document              String?
+  phone                 String?
+  status                TenantStatus @default(ACTIVE)
+  accessStartsAt        DateTime?
+  accessEndsAt          DateTime?
+  kiwifyCustomerId      String?
+  kiwifySubscriptionId  String?
+  lastKiwifyEventAt     DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  users      User[]
+  stockItems StockItem[]
+
+  @@index([status])
+  @@index([accessEndsAt])
+}
+
+model User {
+  id                 String     @id @default(cuid())
+  tenantId           String?
+  tenant             Tenant?    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email              String     @unique
+  name               String
+  cpf                String?
+  phone              String?
+  passwordHash       String
+  role               Role       @default(USER)
+  status             UserStatus @default(ACTIVE)
+  mustChangePassword Boolean    @default(false)
+  preferredTheme     String     @default("light")
+  lastLoginAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  passwordResetTokens PasswordResetToken[]
+
+  @@index([tenantId])
+  @@index([role])
+  @@index([status])
+}
+
+model StockItem {
+  id              String   @id @default(cuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sku             String?
+  name            String
+  purchaseUnit    String
+  packageQuantity Float
+  packagePrice    Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model WebhookEvent {
+  id            String        @id @default(cuid())
+  eventId       String        @unique
+  eventType     String
+  orderId       String?
+  customerEmail String?
+  status        WebhookStatus @default(RECEIVED)
+  payload       String
+  error         String?
+  processedAt   DateTime?
+  createdAt     DateTime      @default(now())
+
+  @@index([eventType])
+  @@index([customerEmail])
+  @@index([createdAt])
+}
+
+model IntegrationApiKey {
+  id          String    @id @default(cuid())
+  name        String
+  prefix      String
+  tokenHash   String    @unique
+  scopes      String    @default("customers:read,customers:write")
+  active      Boolean   @default(true)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([prefix])
+  @@index([active])
+}

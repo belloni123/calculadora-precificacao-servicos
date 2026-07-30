@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/app/data/prod.db"
+      AUTH_SECRET: "${AUTH_SECRET}"
+      NEXT_PUBLIC_APP_URL: "https://calculadora.agenciab16.com.br"
+      ADMIN_EMAIL: "${ADMIN_EMAIL}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD}"
+      CREATE_DEMO_USER: "false"
+    volumes:
+      - calculadora_data:/app/data
+
+volumes:
+  calculadora_data:

@@ -1,0 +1,51 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireActiveApiUser } from "@/lib/api";
+import { db } from "@/lib/db";
+
+const stockSchema = z.object({
+  sku: z.string().optional().nullable(),
+  name: z.string().min(1),
+  purchaseUnit: z.enum(["L", "ml", "kg", "g", "m", "cm", "un"]),
+  packageQuantity: z.number().positive(),
+  packagePrice: z.number().min(0)
+});
+
+export async function GET() {
+  const { user, response } = await requireActiveApiUser();
+  if (response) return response;
+  if (!user?.tenantId) return NextResponse.json({ error: "Tenant nao encontrado." }, { status: 403 });
+
+  const items = await db.stockItem.findMany({
+    where: { tenantId: user.tenantId },
+    orderBy: [{ name: "asc" }]
+  });
+
+  return NextResponse.json({ items });
+}
+
+export async function POST(request: Request) {
+  const { user, response } = await requireActiveApiUser();
+  if (response) return response;
+  if (!user?.tenantId) return NextResponse.json({ error: "Tenant nao encontrado." }, { status: 403 });
+
+  const payload = await request.json().catch(() => null);
+  const parsed = stockSchema.safeParse(payload);
+
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Dados do material invalidos." }, { status: 400 });
+  }
+
+  const item = await db.stockItem.create({
+    data: {
+      tenantId: user.tenantId,
+      sku: parsed.data.sku || "",
+      name: parsed.data.name,
+      purchaseUnit: parsed.data.purchaseUnit,
+      packageQuantity: parsed.data.packageQuantity,
+      packagePrice: parsed.data.packagePrice
+    }
+  });
+
+  return NextResponse.json({ item }, { status: 201 });
+}

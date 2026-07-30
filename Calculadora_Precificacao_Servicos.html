@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Precificação de Serviços — Clave</title>
+<style>
+/*
+  ESPECIFICAÇÃO FUNCIONAL (para implementação no módulo "Precificação" do Clave)
+  ------------------------------------------------------------------------------
+  Modelo: precificação "de cima para baixo" (margem-sobre-preço, não markup-sobre-custo).
+
+  Passo 1 — Margem de lucro alvo (M%): definida primeiro pelo usuário.
+  Passo 2 — Variáveis sobre o preço (V%): impostos, taxa de gateway/cartão, comissão,
+            inadimplência/reembolso esperado. São % do PREÇO DE VENDA, não do custo.
+  Passo 3 — Custos diretos do serviço (CT, em R$): mão de obra própria, mão de obra
+            terceirizada, materiais/insumos, ferramentas, deslocamento, rateio de fixos.
+            Cada linha tem: categoria, descrição, modo (valor direto | horas × valor/hora).
+
+  Fórmula:
+    Denominador = 1 − (M% + ΣV%)
+    Preço sugerido (P) = CT / Denominador
+    Lucro (R$) = P × M%
+    Cada variável em R$ = P × (variável % / 100)
+
+  Validação: se M% + ΣV% ≥ 100%, a equação diverge (preço tenderia a infinito).
+  Bloquear cálculo e avisar o usuário nesse caso.
+
+  Modo "preço-alvo": usuário informa um preço de mercado/negociação (PA).
+    Orçamento disponível para custos = PA × Denominador
+    Saldo = Orçamento disponível − CT
+    Margem real resultante = M_real onde PA = CT / (1 − M_real − ΣV%)
+      → M_real = 1 − ΣV% − (CT / PA)
+
+  Modelo de dados de cada linha de custo (para persistência futura):
+    { id, categoria: 'mao_obra_propria'|'mao_obra_terceirizada'|'material'|'ferramenta'|'deslocamento'|'fixo_rateado'|'outro',
+      descricao: string, modo: 'valor'|'horas', horas?: number, valorHora?: number, valor: number }
+
+  Decisão de produto: a margem alvo (M%) incide também sobre a mão de obra terceirizada
+  (ela entra como custo direto no CT, então o Clave lucra também sobre a gestão da terceirização).
+
+  ALMOXARIFADO (v2) — pensado para prestadores de serviço físico (pintura, reforma etc.),
+  que consomem parte de um insumo comprado em embalagem maior (ex: lata de tinta de 1L
+  usada em ml por serviço).
+
+  Modelo de dados de item de estoque:
+    { id, nome, unidadeCompra: 'L'|'ml'|'kg'|'g'|'m'|'cm'|'un', qtdEmbalagem, precoEmbalagem }
+  Cada unidade de compra mapeia para uma unidade-base menor (L→ml, kg→g, m→cm, un→un)
+  via BASE_UNIT, convertendo automaticamente. Custo por unidade-base = precoEmbalagem /
+  (qtdEmbalagem × fator de conversão).
+
+  Categoria de custo nova: 'almoxarifado'. Nessa categoria, a linha de custo referencia
+  um item do estoque (estoqueId) + quantidade usada NA UNIDADE-BASE do item (ex: 200 ml
+  de uma lata cadastrada em litros). Valor da linha = qtdUsada × custoPorUnidadeBase.
+
+  Persistência: o almoxarifado é cadastrado uma vez e reaproveitado em qualquer serviço —
+  por isso fica salvo em localStorage (chave 'clave_almoxarifado_v1'), diferente da lista
+  de custos/variáveis/margem, que é por serviço/orçamento e não persiste entre sessões
+  neste protótipo. Na implementação real, o almoxarifado deve ser uma tabela do tenant,
+  compartilhada entre todos os orçamentos do usuário.
+
+  NAVEGAÇÃO (v3) — separado em 2 telas/abas, pensando em catálogos grandes de materiais:
+    Aba "Precificação" (view-calc): fluxo de orçamento por serviço (margem, variáveis,
+      custos). Ao usar a categoria "Material do almoxarifado", só escolhe o item já
+      cadastrado + quantidade usada.
+    Aba "Almoxarifado" (view-stock): cadastro/gestão dos SKUs de material — código,
+      descrição, unidade, quantidade da embalagem, preço da embalagem — com busca por
+      nome/código. É aqui que crescem os "muitos materiais" do prestador de serviço.
+  Campo novo no item de estoque: 'sku' (código, opcional, só para busca/organização).
+*/
+
+:root{
+  --bg: #0a0e27;
+  --panel: #1a1f3a;
+  --panel-2: #0f1432;
+  --border: #2a3050;
+  --border-light: #3a4060;
+  --text: #e0e0e0;
+  --text-dim: #9099a7;
+  --text-dimmer: #6a7080;
+  --gold: #FFB800;
+  --orange: #FF6B35;
+  --teal: #4ECDC4;
+  --green: #1DB584;
+  --red: #FF5C5C;
+  --gradient: linear-gradient(135deg, #FFB800 0%, #FF6B35 100%);
+}
+
+*{ box-sizing: border-box; margin:0; padding:0; }
+
+body{
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 32px 20px 80px;
+}
+
+.wrap{ max-width: 1180px; margin: 0 auto; }
+
+header{ margin-bottom: 28px; }
+header .eyebrow{ color: var(--gold); font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+header h1{
+  font-size: 28px; font-weight: 800;
+  background: var(--gradient);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 6px;
+}
+header p{ color: var(--text-dim); font-size: 14px; max-width: 640px; line-height: 1.5; }
+
+.layout{ display: grid; grid-template-columns: 1fr 400px; gap: 20px; align-items: start; }
+@media (max-width: 920px){ .layout{ grid-template-columns: 1fr; } }
+
+/* Navegação por abas */
+.tabbar{
+  display: flex; gap: 8px; margin-bottom: 24px;
+  border-bottom: 1px solid var(--border); padding-bottom: 0;
+}
+.tab-btn{
+  background: transparent; border: none; border-bottom: 2px solid transparent;
+  color: var(--text-dimmer); font-family: inherit; font-size: 14px; font-weight: 700;
+  padding: 10px 4px; margin-bottom: -1px; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; transition: .15s;
+}
+.tab-btn + .tab-btn{ margin-left: 18px; }
+.tab-btn:hover{ color: var(--text); }
+.tab-btn.active{ color: var(--gold); border-bottom-color: var(--gold); }
+.tab-btn .badge-count{
+  background: rgba(255,184,0,.12); color: var(--gold); border-radius: 20px;
+  font-size: 11px; padding: 1px 8px; font-weight: 700;
+}
+
+.view{ display: none; }
+.view.active{ display: block; }
+
+.card{
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.card h2{
+  font-size: 15px; font-weight: 700; color: #fff;
+  display: flex; align-items: center; gap: 10px; margin-bottom: 4px;
+}
+.card h2 .step-num{
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--gradient); color: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; flex-shrink: 0;
+}
+.card .hint{ color: var(--text-dimmer); font-size: 12.5px; margin: 4px 0 16px 34px; line-height: 1.5; }
+
+/* Passo 1 — margem */
+.margin-row{ display:flex; align-items:center; gap:18px; margin-left: 34px; flex-wrap: wrap; }
+input[type="range"]{
+  flex: 1; min-width: 180px; accent-color: var(--gold); height: 6px; cursor: pointer;
+}
+.margin-value{
+  font-size: 30px; font-weight: 800; color: var(--gold); min-width: 88px; text-align: right;
+}
+.margin-value span{ font-size: 16px; }
+
+/* inputs genéricos */
+input[type="number"], input[type="text"], select{
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+}
+input[type="number"]:focus, input[type="text"]:focus, select:focus{ border-color: var(--gold); }
+input::placeholder{ color: var(--text-dimmer); }
+
+/* Passo 2 — variáveis */
+.var-list{ margin-left: 34px; display: flex; flex-direction: column; gap: 10px; }
+.var-row{
+  display: grid; grid-template-columns: 1fr 90px 32px; gap: 10px; align-items: center;
+}
+.var-row input[type="text"]{ width: 100%; }
+.var-row .pct-input{ position: relative; }
+.var-row input[type="number"]{ width: 100%; text-align: right; padding-right: 24px; }
+.var-row .pct-sign{ position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-dimmer); font-size: 12.5px; pointer-events: none; }
+.remove-btn{
+  width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--border);
+  background: transparent; color: var(--text-dimmer); cursor: pointer; font-size: 15px;
+  display: flex; align-items: center; justify-content: center; transition: .15s;
+}
+.remove-btn:hover{ border-color: var(--red); color: var(--red); background: rgba(255,92,92,.08); }
+
+.var-total{ margin-left: 34px; margin-top: 4px; font-size: 12.5px; color: var(--text-dim); }
+.var-total b{ color: var(--teal); }
+
+/* Passo 3 — custos */
+.cost-table{ margin-left: 34px; }
+.cost-head{
+  display: grid; grid-template-columns: 150px 1fr 110px 130px 32px;
+  gap: 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--text-dimmer); padding: 0 0 8px; font-weight: 700;
+}
+.cost-row{
+  display: grid; grid-template-columns: 150px 1fr 110px 130px 32px;
+  gap: 10px; align-items: center; padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+.cost-row .mode-toggle{
+  display: flex; gap: 4px; font-size: 10.5px;
+}
+.mode-btn{
+  flex: 1; text-align: center; padding: 4px 2px; border-radius: 5px; border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--text-dimmer); cursor: pointer; font-size: 10px;
+}
+.mode-btn.active{ background: rgba(255,184,0,.1); border-color: var(--gold); color: var(--gold); }
+.hours-inputs{ display:flex; gap:6px; align-items:center; }
+.hours-inputs input{ width: 100%; text-align:right; }
+.hours-inputs span{ color: var(--text-dimmer); font-size: 11px; }
+.cost-row .value-cell{ text-align: right; font-weight: 700; color: var(--text); font-size: 13.5px; }
+
+.add-btn{
+  margin-left: 34px; margin-top: 14px;
+  background: transparent; border: 1px dashed var(--border-light);
+  color: var(--text-dim); padding: 9px 14px; border-radius: 8px;
+  cursor: pointer; font-size: 12.5px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; transition: .15s;
+}
+.add-btn:hover{ border-color: var(--gold); color: var(--gold); background: rgba(255,184,0,.05); }
+.add-btn.add-btn-stock{ border-color: rgba(78,205,196,.4); color: var(--teal); }
+.add-btn.add-btn-stock:hover{ border-color: var(--teal); background: rgba(78,205,196,.08); }
+.add-btn-row{ display: flex; flex-wrap: wrap; gap: 10px; }
+.add-btn-row .add-btn{ margin-top: 14px; }
+
+/* Almoxarifado — cadastro (Passo 3 usa .stock-unit-cost / .qty-with-unit também) */
+.card.stock-card{ border-color: var(--border-light); }
+.card h2 .step-badge{
+  width: 24px; height: 24px; border-radius: 7px;
+  background: rgba(78,205,196,.12); border: 1px solid var(--teal); color: var(--teal);
+  display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;
+}
+.stock-unit-cost{ text-align: right; font-size: 12.5px; color: var(--teal); font-weight: 700; }
+.stock-empty{ color: var(--text-dimmer); font-size: 12.5px; padding: 20px 0; text-align: center; }
+
+.qty-with-unit{ display:flex; align-items:center; gap:6px; }
+.qty-with-unit input{ width: 100%; text-align: right; }
+.qty-with-unit .unit-tag{
+  font-size: 10.5px; color: var(--teal); background: rgba(78,205,196,.1);
+  border: 1px solid var(--teal); border-radius: 5px; padding: 3px 6px; white-space: nowrap;
+}
+.link-btn{
+  background: none; border: none; color: var(--gold); font-family: inherit;
+  font-size: 12px; text-decoration: underline; cursor: pointer; padding: 0;
+}
+
+/* Almoxarifado — tela dedicada (aba) */
+.stock-page-head{
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+  margin-bottom: 18px; flex-wrap: wrap;
+}
+.stock-search{
+  min-width: 240px; flex: 1; max-width: 360px;
+}
+.stock-count{ font-size: 12.5px; color: var(--text-dim); }
+.stock-count b{ color: var(--teal); }
+
+.stock-table{ width: 100%; }
+.stock-head{
+  display: grid; grid-template-columns: 90px 1.3fr 80px 90px 110px 120px 32px;
+  gap: 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--text-dimmer); padding: 0 0 8px; font-weight: 700;
+}
+.stock-row{
+  display: grid; grid-template-columns: 90px 1.3fr 80px 90px 110px 120px 32px;
+  gap: 10px; align-items: center; padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.stock-row input, .stock-row select{ width: 100%; }
+.stock-row input[type="number"]{ text-align: right; }
+
+/* Result panel (sticky) */
+.result-panel{ position: sticky; top: 20px; }
+.result-hero{
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 24px; margin-bottom: 16px;
+}
+.result-hero .label{ font-size: 11.5px; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dimmer); font-weight: 700; margin-bottom: 8px; }
+.result-hero .price{
+  font-size: 38px; font-weight: 800;
+  background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  line-height: 1.1;
+}
+.result-hero .sub{ font-size: 12.5px; color: var(--text-dim); margin-top: 6px; }
+
+.breakdown-bar{
+  height: 30px; border-radius: 8px; overflow: hidden; display: flex; margin: 16px 0 10px;
+  border: 1px solid var(--border);
+}
+.bar-seg{ height: 100%; }
+.bar-seg.cost{ background: var(--teal); }
+.bar-seg.varperc{ background: var(--orange); }
+.bar-seg.profit{ background: var(--gold); }
+
+.legend{ display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; }
+.legend-row{ display: flex; justify-content: space-between; align-items: center; }
+.legend-row .dot{ width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 7px; }
+.legend-row .name{ display:flex; align-items:center; color: var(--text-dim); }
+.legend-row .amt{ font-weight: 700; color: var(--text); }
+.dot.cost{ background: var(--teal); } .dot.varperc{ background: var(--orange); } .dot.profit{ background: var(--gold); }
+
+.warning{
+  background: rgba(255,92,92,.1); border: 1px solid var(--red); color: #ffb3b3;
+  border-radius: 10px; padding: 12px 14px; font-size: 12.5px; margin-bottom: 16px; line-height: 1.5;
+}
+
+.target-toggle{
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: pointer; user-select: none;
+}
+.target-toggle .switch{
+  width: 38px; height: 21px; border-radius: 20px; background: var(--panel-2); border: 1px solid var(--border);
+  position: relative; transition: .15s;
+}
+.target-toggle .switch::after{
+  content:''; position:absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--text-dimmer); transition: .15s;
+}
+.target-toggle.on .switch{ background: rgba(255,184,0,.15); border-color: var(--gold); }
+.target-toggle.on .switch::after{ transform: translateX(17px); background: var(--gold); }
+
+.target-body{ margin-top: 14px; display: none; }
+.target-body.show{ display: block; }
+.target-body input{ width: 100%; margin-bottom: 12px; text-align: right; font-size: 16px; font-weight: 700; }
+.target-rows{ display:flex; flex-direction:column; gap:8px; font-size: 12.5px; }
+.target-rows .row{ display:flex; justify-content:space-between; }
+.target-rows .row .v{ font-weight: 700; }
+.target-rows .row .v.pos{ color: var(--green); }
+.target-rows .row .v.neg{ color: var(--red); }
+
+footer{ text-align:center; color: var(--text-dimmer); font-size: 11.5px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Módulo Concepção · Precificação</div>
+    <h1>Precificação de Serviços</h1>
+    <p>Defina a margem que você quer ter primeiro. O resto do preço é o orçamento que sobra pra cobrir custo — inclusive mão de obra terceirizada e materiais do almoxarifado. Preencha os custos reais do serviço e a ferramenta sugere o preço a cobrar.</p>
+  </header>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" data-tab="calc">🧮 Precificação</button>
+    <button class="tab-btn" data-tab="stock">📦 Almoxarifado <span class="badge-count" id="stockTabCount">0</span></button>
+  </nav>
+
+  <div id="view-calc" class="view active">
+  <div class="layout">
+    <!-- LEFT: inputs -->
+    <div>
+
+      <!-- Passo 1 -->
+      <div class="card">
+        <h2><span class="step-num">1</span> Margem de lucro desejada</h2>
+        <p class="hint">A fatia do preço final que fica de lucro pra você. O restante (100% − margem) é o orçamento disponível pra custos e variáveis.</p>
+        <div class="margin-row">
+          <input type="range" id="marginSlider" min="0" max="80" step="1" value="30">
+          <div class="margin-value"><span id="marginVal">30</span><span>%</span></div>
+        </div>
+      </div>
+
+      <!-- Passo 2 -->
+      <div class="card">
+        <h2><span class="step-num">2</span> Variáveis sobre o preço de venda</h2>
+        <p class="hint">Custos que só existem em % do preço final — impostos, taxa de gateway/cartão, comissão de vendas, inadimplência esperada. Não são % do custo, são % do que o cliente paga.</p>
+        <div class="var-list" id="varList"></div>
+        <button class="add-btn" id="addVarBtn">+ adicionar variável</button>
+        <div class="var-total">Total de variáveis: <b id="varTotalTxt">0%</b> · Margem + variáveis: <b id="marginPlusVarTxt">30%</b></div>
+      </div>
+
+      <!-- Passo 3 -->
+      <div class="card">
+        <h2><span class="step-num">3</span> Custos diretos do serviço</h2>
+        <p class="hint">Tudo que você efetivamente gasta pra entregar esse serviço — mão de obra própria, mão de obra terceirizada, ferramentas. Valores em R$ ou horas × valor/hora.</p>
+        <div class="cost-table">
+          <div class="cost-head">
+            <span>Categoria</span><span>Descrição</span><span>Modo</span><span style="text-align:right">Valor</span><span></span>
+          </div>
+          <div id="costList"></div>
+        </div>
+        <div class="add-btn-row">
+          <button class="add-btn" id="addCostBtn">+ adicionar custo</button>
+          <button class="add-btn add-btn-stock" id="addMaterialBtn">+ adicionar material (almoxarifado)</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: result -->
+    <div class="result-panel">
+
+      <div id="warningBox"></div>
+
+      <div class="result-hero">
+        <div class="label">Preço sugerido de venda</div>
+        <div class="price" id="priceOut">R$ 0,00</div>
+        <div class="sub" id="priceSub">custo direto ÷ (1 − margem − variáveis)</div>
+
+        <div class="breakdown-bar" id="breakdownBar"></div>
+
+        <div class="legend">
+          <div class="legend-row"><span class="name"><span class="dot cost"></span>Custos diretos</span><span class="amt" id="legCost">R$ 0,00</span></div>
+          <div class="legend-row"><span class="name"><span class="dot varperc"></span>Variáveis (impostos/taxas)</span><span class="amt" id="legVar">R$ 0,00</span></div>
+          <div class="legend-row"><span class="name"><span class="dot profit"></span>Seu lucro</span><span class="amt" id="legProfit">R$ 0,00</span></div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:18px;">
+        <div class="target-toggle" id="targetToggle">
+          <h2 style="margin-bottom:0;font-size:13.5px;">Já tem um preço-alvo em mente?</h2>
+          <div class="switch"></div>
+        </div>
+        <div class="target-body" id="targetBody">
+          <p class="hint" style="margin:10px 0 10px 0;">Ex.: valor que o cliente topa pagar, ou preço de mercado. Veja se seus custos cabem no orçamento sem furar a margem.</p>
+          <input type="number" id="targetPrice" placeholder="Preço-alvo (R$)">
+          <div class="target-rows">
+            <div class="row"><span>Orçamento disponível p/ custos</span><span class="v" id="tBudget">R$ 0,00</span></div>
+            <div class="row"><span>Custos já lançados</span><span class="v" id="tSpent">R$ 0,00</span></div>
+            <div class="row"><span>Saldo</span><span class="v" id="tBalance">R$ 0,00</span></div>
+            <div class="row"><span>Margem real resultante</span><span class="v" id="tRealMargin">0%</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  </div>
+  <!-- /view-calc -->
+
+  <div id="view-stock" class="view">
+    <div class="card stock-card">
+      <div class="stock-page-head">
+        <div>
+          <h2 style="margin-bottom:6px;"><span class="step-badge">📦</span> Almoxarifado — materiais e insumos</h2>
+          <p class="hint" style="margin-left:34px;margin-bottom:0;">Cadastre cada material uma vez — nome, unidade de medida, quantidade da embalagem e preço. Fica salvo aqui e disponível na aba Precificação: lá você só escolhe o item e digita a quantidade usada naquele serviço.</p>
+        </div>
+        <div class="stock-search">
+          <input type="text" id="stockSearch" placeholder="Buscar por nome ou código...">
+        </div>
+      </div>
+      <div class="stock-count"><b id="stockCount">0</b> itens cadastrados</div>
+      <br>
+      <div class="stock-table">
+        <div class="stock-head">
+          <span>Código</span><span>Descrição</span><span>Unidade</span><span>Qtd/embal.</span><span style="text-align:right">Preço embal.</span><span style="text-align:right">Custo/unidade</span><span></span>
+        </div>
+        <div id="stockList"></div>
+        <div class="stock-empty" id="stockEmpty" style="display:none;">Nenhum material cadastrado ainda — ou nenhum resultado para essa busca.</div>
+      </div>
+      <button class="add-btn" id="addStockBtn">+ cadastrar novo material</button>
+    </div>
+  </div>
+  <!-- /view-stock -->
+
+  <footer>Clave · protótipo funcional — modelo de referência para implementação no módulo Precificação (serviços)</footer>
+</div>
+
+<script>
+const fmt = (n) => (isFinite(n) ? n : 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtPct = (n) => `${(Math.round(n * 10) / 10).toLocaleString('pt-BR')}%`;
+// custo por unidade-base costuma ser um valor pequeno (ex: R$/g, R$/ml) — usa mais
+// casas decimais nesses casos pra não arredondar tudo pra "R$ 0,00" na tela
+const fmtUnitCost = (n) => {
+  n = isFinite(n) ? n : 0;
+  const decimals = n > 0 && n < 0.1 ? 4 : 2;
+  return 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+};
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+let variables = [
+  { id: uid(), label: 'Impostos (Simples/ISS)', pct: 8 },
+  { id: uid(), label: 'Taxa de gateway/cartão', pct: 3.5 },
+  { id: uid(), label: 'Comissão de vendas', pct: 0 },
+];
+
+let costs = [
+  { id: uid(), categoria: 'mao_obra_propria', descricao: 'Gestão e execução (você)', modo: 'horas', horas: 20, valorHora: 80, valor: 1600 },
+  { id: uid(), categoria: 'mao_obra_terceirizada', descricao: 'Designer freelancer (peças do mês)', modo: 'valor', horas: 0, valorHora: 0, valor: 600 },
+  { id: uid(), categoria: 'ferramenta', descricao: 'Softwares e assinaturas', modo: 'valor', horas: 0, valorHora: 0, valor: 150 },
+];
+
+const categorias = [
+  { v: 'mao_obra_propria', l: 'Mão de obra própria' },
+  { v: 'mao_obra_terceirizada', l: 'Mão de obra terceirizada' },
+  { v: 'almoxarifado', l: 'Material do almoxarifado' },
+  { v: 'material', l: 'Material/insumo (avulso)' },
+  { v: 'ferramenta', l: 'Ferramenta/software' },
+  { v: 'deslocamento', l: 'Deslocamento' },
+  { v: 'fixo_rateado', l: 'Rateio de fixos' },
+  { v: 'outro', l: 'Outro' },
+];
+
+// ---------- Almoxarifado ----------
+const STOCK_KEY = 'clave_almoxarifado_v1';
+
+const BASE_UNIT = {
+  L:  { base: 'ml', factor: 1000, label: 'L' },
+  ml: { base: 'ml', factor: 1,    label: 'ml' },
+  kg: { base: 'g',  factor: 1000, label: 'kg' },
+  g:  { base: 'g',  factor: 1,    label: 'g' },
+  m:  { base: 'cm', factor: 100,  label: 'm' },
+  cm: { base: 'cm', factor: 1,    label: 'cm' },
+  un: { base: 'un', factor: 1,    label: 'un' },
+};
+
+function loadStock(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(STOCK_KEY));
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch(e) {}
+  return [
+    { id: uid(), sku: 'TNT-001', nome: 'Tinta látex branca', unidadeCompra: 'L', qtdEmbalagem: 1, precoEmbalagem: 20 },
+    { id: uid(), sku: 'LIX-001', nome: 'Lixa para parede', unidadeCompra: 'un', qtdEmbalagem: 1, precoEmbalagem: 3.5 },
+  ];
+}
+
+function saveStock(){
+  localStorage.setItem(STOCK_KEY, JSON.stringify(stock));
+}
+
+let stock = loadStock();
+
+function stockUnitCost(item){
+  const u = BASE_UNIT[item.unidadeCompra] || BASE_UNIT.un;
+  const qtdBase = (item.qtdEmbalagem || 0) * u.factor;
+  if (!qtdBase) return 0;
+  return (item.precoEmbalagem || 0) / qtdBase;
+}
+
+function stockBaseUnit(item){
+  return (BASE_UNIT[item.unidadeCompra] || BASE_UNIT.un).base;
+}
+
+// linha de demonstração: 200ml de uma lata de 1L a R$20 = R$4,00
+costs.push({ id: uid(), categoria: 'almoxarifado', descricao: '', modo: 'valor', horas: 0, valorHora: 0, valor: 0, estoqueId: stock[0].id, qtdUsada: 200 });
+
+const marginSlider = document.getElementById('marginSlider');
+const marginVal = document.getElementById('marginVal');
+const varList = document.getElementById('varList');
+const costList = document.getElementById('costList');
+
+function renderVars(){
+  varList.innerHTML = '';
+  variables.forEach(v => {
+    const row = document.createElement('div');
+    row.className = 'var-row';
+    row.innerHTML = `
+      <input type="text" value="${v.label}" data-id="${v.id}" data-field="label">
+      <div class="pct-input">
+        <input type="number" value="${v.pct}" min="0" max="100" step="0.5" data-id="${v.id}" data-field="pct">
+        <span class="pct-sign">%</span>
+      </div>
+      <button class="remove-btn" data-remove-var="${v.id}">×</button>
+    `;
+    varList.appendChild(row);
+  });
+  varList.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const id = e.target.dataset.id, field = e.target.dataset.field;
+      const v = variables.find(x => x.id === id);
+      v[field] = field === 'pct' ? (parseFloat(e.target.value) || 0) : e.target.value;
+      calculate();
+    });
+  });
+  varList.querySelectorAll('[data-remove-var]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      variables = variables.filter(v => v.id !== e.target.dataset.removeVar);
+      renderVars(); calculate();
+    });
+  });
+}
+
+let stockSearchTerm = '';
+
+function renderStock(){
+  const stockList = document.getElementById('stockList');
+  const stockEmpty = document.getElementById('stockEmpty');
+  const stockCount = document.getElementById('stockCount');
+  const stockTabCount = document.getElementById('stockTabCount');
+
+  if (stockCount) stockCount.textContent = stock.length;
+  if (stockTabCount) stockTabCount.textContent = stock.length;
+
+  const term = stockSearchTerm.trim().toLowerCase();
+  const visible = term
+    ? stock.filter(s => (s.nome || '').toLowerCase().includes(term) || (s.sku || '').toLowerCase().includes(term))
+    : stock;
+
+  stockList.innerHTML = '';
+  stockEmpty.style.display = visible.length ? 'none' : 'block';
+
+  visible.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'stock-row';
+    const unitOptions = Object.keys(BASE_UNIT).map(k => `<option value="${k}" ${k===item.unidadeCompra?'selected':''}>${BASE_UNIT[k].label}</option>`).join('');
+    const unitCost = stockUnitCost(item);
+    row.innerHTML = `
+      <input type="text" value="${item.sku || ''}" data-sid="${item.id}" data-sfield="sku" placeholder="código">
+      <input type="text" value="${item.nome}" data-sid="${item.id}" data-sfield="nome" placeholder="descrição do material">
+      <select data-sid="${item.id}" data-sfield="unidadeCompra">${unitOptions}</select>
+      <input type="number" value="${item.qtdEmbalagem}" min="0" step="0.01" data-sid="${item.id}" data-sfield="qtdEmbalagem">
+      <input type="number" value="${item.precoEmbalagem}" min="0" step="0.01" data-sid="${item.id}" data-sfield="precoEmbalagem">
+      <div class="stock-unit-cost" id="stockcost-${item.id}">${fmtUnitCost(unitCost)}/${stockBaseUnit(item)}</div>
+      <button class="remove-btn" data-remove-stock="${item.id}">×</button>
+    `;
+    stockList.appendChild(row);
+  });
+
+  stockList.querySelectorAll('input, select').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const id = e.target.dataset.sid, field = e.target.dataset.sfield;
+      const item = stock.find(x => x.id === id);
+      item[field] = (field === 'nome' || field === 'unidadeCompra' || field === 'sku') ? e.target.value : (parseFloat(e.target.value) || 0);
+      saveStock();
+      // atualiza só o custo/unidade calculado dessa linha (sem reconstruir a lista,
+      // pra não perder o foco do campo enquanto o usuário digita)
+      const costEl = document.getElementById(`stockcost-${item.id}`);
+      if (costEl) costEl.textContent = `${fmtUnitCost(stockUnitCost(item))}/${stockBaseUnit(item)}`;
+      renderCosts(); calculate();
+    });
+  });
+  stockList.querySelectorAll('[data-remove-stock]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      stock = stock.filter(x => x.id !== e.target.dataset.removeStock);
+      saveStock();
+      renderStock(); renderCosts(); calculate();
+    });
+  });
+}
+
+function renderCosts(){
+  costList.innerHTML = '';
+  costs.forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'cost-row';
+    const catOptions = categorias.map(cat => `<option value="${cat.v}" ${cat.v===c.categoria?'selected':''}>${cat.l}</option>`).join('');
+
+    let descHtml, modeHtml, valueHtml;
+
+    if (c.categoria === 'almoxarifado'){
+      if (!stock.length){
+        descHtml = `<button type="button" class="link-btn" data-goto-stock="1">nenhum material cadastrado — ir para o Almoxarifado →</button>`;
+        modeHtml = '';
+        valueHtml = `<div class="value-cell">${fmt(0)}</div>`;
+      } else {
+        if (!c.estoqueId || !stock.find(s => s.id === c.estoqueId)) c.estoqueId = stock[0].id;
+        const item = stock.find(s => s.id === c.estoqueId);
+        const unit = stockBaseUnit(item);
+        const stockOptions = stock.map(s => `<option value="${s.id}" ${s.id===c.estoqueId?'selected':''}>${s.nome}</option>`).join('');
+        descHtml = `<select data-id="${c.id}" data-field="estoqueId">${stockOptions}</select>`;
+        modeHtml = `<div class="qty-with-unit">
+            <input type="number" value="${c.qtdUsada || 0}" min="0" step="1" data-id="${c.id}" data-field="qtdUsada">
+            <span class="unit-tag">${unit}</span>
+          </div>`;
+        valueHtml = `<div class="value-cell" id="costval-${c.id}">${fmt(costLineValue(c))}</div>`;
+      }
+      row.innerHTML = `
+        <select data-id="${c.id}" data-field="categoria">${catOptions}</select>
+        <div>${descHtml}</div>
+        ${modeHtml}
+        ${valueHtml}
+        <button class="remove-btn" data-remove-cost="${c.id}">×</button>
+      `;
+    } else {
+      modeHtml = c.modo === 'horas'
+        ? `<div class="hours-inputs">
+             <input type="number" value="${c.horas}" min="0" step="0.5" data-id="${c.id}" data-field="horas" style="width:44px" title="horas">
+             <span>×</span>
+             <input type="number" value="${c.valorHora}" min="0" step="1" data-id="${c.id}" data-field="valorHora" style="width:54px" title="valor/hora">
+           </div>`
+        : `<input type="number" value="${c.valor}" min="0" step="1" data-id="${c.id}" data-field="valor" style="width:100%;text-align:right">`;
+
+      row.innerHTML = `
+        <select data-id="${c.id}" data-field="categoria">${catOptions}</select>
+        <input type="text" value="${c.descricao}" data-id="${c.id}" data-field="descricao" placeholder="descrição">
+        <div class="mode-toggle">
+          <div class="mode-btn ${c.modo==='valor'?'active':''}" data-id="${c.id}" data-setmode="valor">R$</div>
+          <div class="mode-btn ${c.modo==='horas'?'active':''}" data-id="${c.id}" data-setmode="horas">h×R$</div>
+        </div>
+        <div class="value-cell">${modeHtml}</div>
+        <button class="remove-btn" data-remove-cost="${c.id}">×</button>
+      `;
+    }
+    costList.appendChild(row);
+  });
+
+  costList.querySelectorAll('select, input[type=text], input[type=number]').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const id = e.target.dataset.id, field = e.target.dataset.field;
+      if (!field) return;
+      const c = costs.find(x => x.id === id);
+      if (field === 'descricao' || field === 'categoria' || field === 'estoqueId') c[field] = e.target.value;
+      else c[field] = parseFloat(e.target.value) || 0;
+      if (field === 'categoria' || field === 'estoqueId'){ renderCosts(); calculate(); }
+      else calculate();
+    });
+  });
+  costList.querySelectorAll('[data-setmode]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const c = costs.find(x => x.id === e.target.dataset.id);
+      c.modo = e.target.dataset.setmode;
+      renderCosts(); calculate();
+    });
+  });
+  costList.querySelectorAll('[data-remove-cost]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      costs = costs.filter(c => c.id !== e.target.dataset.removeCost);
+      renderCosts(); calculate();
+    });
+  });
+  costList.querySelectorAll('[data-goto-stock]').forEach(btn => {
+    btn.addEventListener('click', () => switchTab('stock'));
+  });
+}
+
+function costLineValue(c){
+  if (c.categoria === 'almoxarifado'){
+    const item = stock.find(s => s.id === c.estoqueId);
+    if (!item) return 0;
+    return (c.qtdUsada || 0) * stockUnitCost(item);
+  }
+  return c.modo === 'horas' ? (c.horas * c.valorHora) : c.valor;
+}
+
+function calculate(){
+  const M = parseFloat(marginSlider.value) || 0;
+  marginVal.textContent = M;
+
+  // atualiza o valor calculado de cada linha "almoxarifado" sem re-renderizar a linha
+  // inteira (evita perder o foco do input enquanto o usuário digita a quantidade)
+  costs.forEach(c => {
+    if (c.categoria === 'almoxarifado'){
+      const el = document.getElementById(`costval-${c.id}`);
+      if (el) el.textContent = fmt(costLineValue(c));
+    }
+  });
+
+  const varTotal = variables.reduce((s, v) => s + (v.pct || 0), 0);
+  document.getElementById('varTotalTxt').textContent = fmtPct(varTotal);
+  document.getElementById('marginPlusVarTxt').textContent = fmtPct(M + varTotal);
+
+  const CT = costs.reduce((s, c) => s + costLineValue(c), 0);
+  const denom = 1 - (M + varTotal) / 100;
+
+  const warningBox = document.getElementById('warningBox');
+  if (denom <= 0){
+    warningBox.innerHTML = `<div class="warning"><b>⚠ Configuração inválida:</b> margem + variáveis somam ${fmtPct(M+varTotal)}. Isso é ≥ 100% do preço, então não sobra espaço pra cobrir os custos — o preço tenderia ao infinito. Reduza a margem ou as variáveis.</div>`;
+    document.getElementById('priceOut').textContent = '—';
+    document.getElementById('priceSub').textContent = 'ajuste margem/variáveis para calcular';
+    document.getElementById('breakdownBar').innerHTML = '';
+    document.getElementById('legCost').textContent = fmt(CT);
+    document.getElementById('legVar').textContent = '—';
+    document.getElementById('legProfit').textContent = '—';
+    updateTargetPanel(0, CT, M, varTotal, true);
+    return;
+  }
+
+  const price = CT / denom;
+  const profit = price * (M / 100);
+  const varAmount = price * (varTotal / 100);
+
+  document.getElementById('priceOut').textContent = fmt(price);
+  document.getElementById('priceSub').textContent = `custo direto ${fmt(CT)} ÷ (1 − ${fmtPct(M+varTotal)})`;
+
+  const bar = document.getElementById('breakdownBar');
+  const costPct = (CT / price) * 100;
+  const varPct = varTotal;
+  const profitPct = M;
+  bar.innerHTML = `
+    <div class="bar-seg cost" style="width:${costPct}%"></div>
+    <div class="bar-seg varperc" style="width:${varPct}%"></div>
+    <div class="bar-seg profit" style="width:${profitPct}%"></div>
+  `;
+
+  document.getElementById('legCost').textContent = `${fmt(CT)} · ${fmtPct(costPct)}`;
+  document.getElementById('legVar').textContent = `${fmt(varAmount)} · ${fmtPct(varPct)}`;
+  document.getElementById('legProfit').textContent = `${fmt(profit)} · ${fmtPct(profitPct)}`;
+
+  updateTargetPanel(price, CT, M, varTotal, false);
+}
+
+function updateTargetPanel(suggestedPrice, CT, M, varTotal, invalid){
+  const targetInput = document.getElementById('targetPrice');
+  const PA = parseFloat(targetInput.value) || 0;
+  const denom = 1 - varTotal / 100;
+  const budget = PA * denom; // orçamento total pra custo + lucro
+  const balance = budget - CT - (PA * M / 100);
+  // saldo positivo = ainda cabe margem alvo + custo dentro do preço-alvo
+  const realMargin = PA > 0 ? (1 - varTotal/100 - (CT / PA)) * 100 : 0;
+
+  document.getElementById('tBudget').textContent = fmt(PA * denom);
+  document.getElementById('tSpent').textContent = fmt(CT);
+  const balEl = document.getElementById('tBalance');
+  const rawBalance = (PA * denom) - CT;
+  balEl.textContent = fmt(rawBalance);
+  balEl.className = 'v ' + (rawBalance >= 0 ? 'pos' : 'neg');
+
+  const marginEl = document.getElementById('tRealMargin');
+  marginEl.textContent = fmtPct(realMargin);
+  marginEl.className = 'v ' + (realMargin >= M ? 'pos' : 'neg');
+}
+
+document.getElementById('addVarBtn').addEventListener('click', () => {
+  variables.push({ id: uid(), label: 'Nova variável', pct: 0 });
+  renderVars(); calculate();
+});
+document.getElementById('addCostBtn').addEventListener('click', () => {
+  costs.push({ id: uid(), categoria: 'outro', descricao: '', modo: 'valor', horas: 0, valorHora: 0, valor: 0 });
+  renderCosts(); calculate();
+});
+document.getElementById('addMaterialBtn').addEventListener('click', () => {
+  if (!stock.length){
+    switchTab('stock');
+    return;
+  }
+  costs.push({ id: uid(), categoria: 'almoxarifado', descricao: '', modo: 'valor', horas: 0, valorHora: 0, valor: 0, estoqueId: stock[0].id, qtdUsada: 0 });
+  renderCosts(); calculate();
+});
+document.getElementById('addStockBtn').addEventListener('click', () => {
+  stock.push({ id: uid(), sku: '', nome: '', unidadeCompra: 'un', qtdEmbalagem: 1, precoEmbalagem: 0 });
+  saveStock();
+  stockSearchTerm = '';
+  document.getElementById('stockSearch').value = '';
+  renderStock(); renderCosts(); calculate();
+});
+document.getElementById('stockSearch').addEventListener('input', (e) => {
+  stockSearchTerm = e.target.value;
+  renderStock();
+});
+marginSlider.addEventListener('input', calculate);
+
+// ---------- Navegação por abas ----------
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('view-calc').classList.toggle('active', tab === 'calc');
+  document.getElementById('view-stock').classList.toggle('active', tab === 'stock');
+}
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+const targetToggle = document.getElementById('targetToggle');
+const targetBody = document.getElementById('targetBody');
+targetToggle.addEventListener('click', () => {
+  targetToggle.classList.toggle('on');
+  targetBody.classList.toggle('show');
+});
+document.getElementById('targetPrice').addEventListener('input', calculate);
+
+renderStock();
+renderVars();
+renderCosts();
+calculate();
+</script>
+</body>
+</html>
