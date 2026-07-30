@@ -3,20 +3,24 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 
+const USERS_PAGE_SIZE = 100;
+
 export default async function AdminPage() {
   await requireAdmin();
 
   const [users, settings, stats, apiKeys] = await Promise.all([
     db.user.findMany({
       include: { tenant: true },
-      orderBy: [{ role: "asc" }, { createdAt: "desc" }]
+      orderBy: [{ role: "asc" }, { createdAt: "desc" }],
+      take: USERS_PAGE_SIZE
     }),
     getSettings(),
     Promise.all([
       db.user.count({ where: { role: "USER" } }),
       db.tenant.count({ where: { status: "ACTIVE" } }),
       db.tenant.count({ where: { status: { in: ["BLOCKED", "EXPIRED"] } } }),
-      db.webhookEvent.count()
+      db.webhookEvent.count(),
+      db.user.count()
     ]),
     db.integrationApiKey.findMany({ orderBy: { createdAt: "desc" } })
   ]);
@@ -30,6 +34,7 @@ export default async function AdminPage() {
         blockedTenants: stats[2],
         events: stats[3]
       }}
+      initialUsersTotal={stats[4]}
       initialUsers={users.map((user) => ({
         id: user.id,
         name: user.name,

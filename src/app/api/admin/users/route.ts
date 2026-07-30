@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { requireAdminApiUser } from "@/lib/api";
 import { db } from "@/lib/db";
 import { sendWelcomeEmail } from "@/lib/mailer";
 import { PASSWORD_POLICY_MESSAGE, hashPassword, isStrongPassword, makeTemporaryPassword, normalizeEmail } from "@/lib/security";
+
+const USERS_PAGE_SIZE = 100;
+type AdminUserWithTenant = Prisma.UserGetPayload<{ include: { tenant: true } }>;
 
 const createUserSchema = z.object({
   name: z.string().min(1),
@@ -12,42 +16,75 @@ const createUserSchema = z.object({
   phone: z.string().optional().nullable(),
   accessEndsAt: z.string().optional().nullable(),
   password: z.string().refine(isStrongPassword, PASSWORD_POLICY_MESSAGE).optional().nullable(),
-  sendEmail: z.boolean().optional()
+  sendEmail: z.boolean().optional(),
+  freeAccess: z.boolean().optional()
 });
 
-export async function GET() {
+function userSearchWhere(query: string): Prisma.UserWhereInput {
+  if (!query) return {};
+
+  return {
+    OR: [
+      { name: { contains: query } },
+      { email: { contains: query } },
+      { cpf: { contains: query } },
+      { phone: { contains: query } },
+      { tenant: { is: { name: { contains: query } } } },
+      { tenant: { is: { email: { contains: query } } } },
+      { tenant: { is: { document: { contains: query } } } },
+      { tenant: { is: { phone: { contains: query } } } }
+    ]
+  };
+}
+
+function serializeAdminUser(user: AdminUserWithTenant) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    cpf: user.cpf,
+    phone: user.phone,
+    role: user.role,
+    status: user.status,
+    createdAt: user.createdAt,
+    lastLoginAt: user.lastLoginAt,
+    tenant: user.tenant
+      ? {
+          id: user.tenant.id,
+          name: user.tenant.name,
+          email: user.tenant.email,
+          document: user.tenant.document,
+          phone: user.tenant.phone,
+          status: user.tenant.status,
+          accessEndsAt: user.tenant.accessEndsAt,
+          kiwifySubscriptionId: user.tenant.kiwifySubscriptionId
+        }
+      : null
+  };
+}
+
+export async function GET(request: Request) {
   const { response } = await requireAdminApiUser();
   if (response) return response;
 
-  const users = await db.user.findMany({
-    include: { tenant: true },
-    orderBy: [{ role: "asc" }, { createdAt: "desc" }]
-  });
+  const { searchParams } = new URL(request.url);
+  const query = (searchParams.get("q") || "").trim().slice(0, 120);
+  const where = userSearchWhere(query);
+  const [users, total] = await Promise.all([
+    db.user.findMany({
+      where,
+      include: { tenant: true },
+      orderBy: [{ role: "asc" }, { createdAt: "desc" }],
+      take: USERS_PAGE_SIZE
+    }),
+    db.user.count({ where })
+  ]);
 
   return NextResponse.json({
-    users: users.map((user) => ({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      cpf: user.cpf,
-      phone: user.phone,
-      role: user.role,
-      status: user.status,
-      createdAt: user.createdAt,
-      lastLoginAt: user.lastLoginAt,
-      tenant: user.tenant
-        ? {
-            id: user.tenant.id,
-            name: user.tenant.name,
-            email: user.tenant.email,
-            document: user.tenant.document,
-            phone: user.tenant.phone,
-            status: user.tenant.status,
-            accessEndsAt: user.tenant.accessEndsAt,
-            kiwifySubscriptionId: user.tenant.kiwifySubscriptionId
-          }
-        : null
-    }))
+    users: users.map(serializeAdminUser),
+    total,
+    limit: USERS_PAGE_SIZE,
+    q: query
   });
 }
 

@@ -4,16 +4,19 @@ import {
   Check,
   Clipboard,
   Copy,
+  Gift,
   KeyRound,
   Loader2,
   Plus,
   Save,
+  Search,
   ServerCog,
   Shield,
   UserCog,
-  Users
+  Users,
+  X
 } from "lucide-react";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -66,6 +69,7 @@ type UserDraftPatch = Omit<Partial<AdminUser>, "tenant"> & {
 
 type AdminClientProps = {
   initialUsers: AdminUser[];
+  initialUsersTotal: number;
   initialStats: AdminStats;
   initialSettings: AdminSettings;
   initialApiKeys: ApiKey[];
@@ -76,9 +80,13 @@ function dateValue(date: string | null | undefined) {
   return new Date(date).toISOString().slice(0, 10);
 }
 
-export function AdminClient({ initialUsers, initialStats, initialSettings, initialApiKeys }: AdminClientProps) {
+export function AdminClient({ initialUsers, initialUsersTotal, initialStats, initialSettings, initialApiKeys }: AdminClientProps) {
   const [tab, setTab] = useState<"users" | "settings" | "webhook" | "api">("users");
   const [users, setUsers] = useState(initialUsers);
+  const [usersTotal, setUsersTotal] = useState(initialUsersTotal);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const [createdPassword, setCreatedPassword] = useState<{ email: string; password: string } | null>(null);
   const [settings, setSettings] = useState(initialSettings);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(initialApiKeys);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -93,6 +101,40 @@ export function AdminClient({ initialUsers, initialStats, initialSettings, initi
     const base = String(settings["app.domain"] || "https://calculadora.agenciab16.com.br").replace(/\/$/, "");
     return `${base}/api/webhooks/kiwify`;
   }, [settings]);
+
+  async function refreshUsers(query = searchTerm, signal?: AbortSignal) {
+    const params = new URLSearchParams();
+    const trimmed = query.trim();
+    if (trimmed) params.set("q", trimmed);
+    const queryString = params.toString();
+
+    setSearchingUsers(true);
+    const response = await fetch(`/api/admin/users${queryString ? `?${queryString}` : ""}`, { signal });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) {
+      setUsers(data.users || []);
+      setUsersTotal(Number(data.total || 0));
+    }
+    setSearchingUsers(false);
+    return response.ok;
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      refreshUsers(searchTerm, controller.signal).catch((error) => {
+        if (error?.name !== "AbortError") {
+          setSearchingUsers(false);
+          setMessage("Nao foi possivel pesquisar usuarios.");
+        }
+      });
+    }, 300);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [searchTerm]);
 
   function updateUserDraft(id: string, patch: UserDraftPatch) {
     setUsers((current) =>
@@ -163,29 +205,33 @@ export function AdminClient({ initialUsers, initialStats, initialSettings, initi
   async function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setCreating(true);
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const email = String(form.get("email") || "");
     const response = await fetch("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: String(form.get("name") || ""),
-        email: String(form.get("email") || ""),
+        email,
         cpf: String(form.get("cpf") || ""),
         phone: String(form.get("phone") || ""),
         accessEndsAt: String(form.get("accessEndsAt") || ""),
         password: String(form.get("password") || "") || undefined,
+        freeAccess: true,
         sendEmail: form.get("sendEmail") === "on"
       })
     });
+    const data = await response.json().catch(() => ({}));
     setCreating(false);
     if (response.ok) {
-      const usersResponse = await fetch("/api/admin/users");
-      const data = await usersResponse.json();
-      setUsers(data.users || users);
-      event.currentTarget.reset();
-      setMessage("Usuario criado.");
+      setCreatedPassword(data.temporaryPassword ? { email, password: data.temporaryPassword } : null);
+      setSearchTerm("");
+      await refreshUsers("");
+      formElement.reset();
+      setMessage("Acesso gratuito criado.");
     } else {
-      setMessage("Nao foi possivel criar o usuario.");
+      setMessage(data.error || "Nao foi possivel criar o usuario.");
     }
   }
 
@@ -310,33 +356,73 @@ export function AdminClient({ initialUsers, initialStats, initialSettings, initi
         <div className="stack animate-in">
           <section className="panel">
             <div className="panel-title">
-              <Plus size={18} />
-              <h2>Criar acesso manual</h2>
+              <Gift size={18} />
+              <h2>Adicionar acesso gratuito</h2>
             </div>
             <form className="admin-create-grid" onSubmit={createUser}>
               <input name="name" placeholder="Nome" required />
               <input name="email" placeholder="E-mail" type="email" required />
               <input name="cpf" placeholder="CPF" />
               <input name="phone" placeholder="Telefone" />
-              <input name="accessEndsAt" type="date" />
+              <input name="accessEndsAt" type="date" aria-label="Validade do acesso gratuito" />
               <input name="password" placeholder="Senha temporaria" />
+              <label className="check-row free-access-check">
+                <input name="freeAccess" type="checkbox" checked readOnly />
+                Gratuito
+              </label>
               <label className="check-row">
                 <input name="sendEmail" type="checkbox" defaultChecked />
                 Enviar e-mail
               </label>
               <button className="btn primary" disabled={creating}>
-                {creating ? <Loader2 className="spin" size={17} /> : <Plus size={17} />}
-                Criar
+                {creating ? <Loader2 className="spin" size={17} /> : <Gift size={17} />}
+                Liberar acesso
               </button>
             </form>
+            {createdPassword ? (
+              <div className="secret-box compact-secret">
+                <span>Senha temporaria para {createdPassword.email}</span>
+                <code>{createdPassword.password}</code>
+                <button className="btn ghost" type="button" onClick={() => copyText(createdPassword.password, "Senha copiada.")}>
+                  <Clipboard size={17} />
+                  Copiar senha
+                </button>
+              </div>
+            ) : null}
           </section>
 
           <section className="panel">
+            <div className="admin-users-toolbar">
+              <label className="search-box user-search">
+                <Search size={17} />
+                <input
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  placeholder="Pesquisar por nome, e-mail, CPF ou telefone"
+                />
+              </label>
+              <span className="users-summary">
+                {searchingUsers ? <Loader2 className="spin" size={15} /> : null}
+                {usersTotal > users.length ? `Mostrando ${users.length} de ${usersTotal}` : `${users.length} usuario${users.length === 1 ? "" : "s"}`}
+              </span>
+              {searchTerm ? (
+                <button className="icon-btn" type="button" onClick={() => setSearchTerm("")} aria-label="Limpar pesquisa">
+                  <X size={16} />
+                </button>
+              ) : null}
+            </div>
             <div className="admin-users">
-              {users.map((user) => (
+              {users.length ? users.map((user) => (
                 <div className="admin-user-row" key={user.id}>
                   <div className="user-role">
                     <strong>{user.role}</strong>
+                    <span>
+                      {user.role === "ADMIN"
+                        ? "Admin"
+                        : user.tenant?.kiwifySubscriptionId
+                          ? "Kiwify"
+                          : "Manual gratuito"}
+                    </span>
                     <span>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString("pt-BR") : "sem login"}</span>
                   </div>
                   <input value={user.name} onChange={(event) => updateUserDraft(user.id, { name: event.target.value })} />
@@ -382,7 +468,9 @@ export function AdminClient({ initialUsers, initialStats, initialSettings, initi
                     {savingId === user.id ? <span className="mini-loader" /> : <Save size={16} />}
                   </button>
                 </div>
-              ))}
+              )) : (
+                <div className="empty-state">Nenhum usuario encontrado.</div>
+              )}
             </div>
           </section>
         </div>

@@ -947,6 +947,39 @@ input[type="range"] {
   height: 18px;
 }
 
+.free-access-check {
+  color: var(--positive);
+}
+
+.compact-secret {
+  margin-top: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) auto;
+  align-items: center;
+}
+
+.admin-users-toolbar {
+  display: grid;
+  grid-template-columns: minmax(280px, 460px) auto auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.user-search {
+  width: 100%;
+  background: var(--surface-2);
+}
+
+.users-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
 .admin-users {
   display: grid;
   gap: 10px;
@@ -983,6 +1016,17 @@ input[type="range"] {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0 12px;
+}
+
+.empty-state {
+  min-height: 84px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 900;
 }
 
 .webhook-panel {
@@ -1176,6 +1220,7 @@ input[type="range"] {
   .stats-grid,
   .settings-grid,
   .admin-create-grid,
+  .admin-users-toolbar,
   .variable-row,
   .cost-row,
   .stock-row,
@@ -1183,6 +1228,7 @@ input[type="range"] {
   .api-key-form,
   .api-doc-grid,
   .api-key-row,
+  .compact-secret,
   .copy-row {
     grid-template-columns: 1fr;
   }
