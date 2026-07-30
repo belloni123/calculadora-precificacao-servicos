@@ -58,7 +58,7 @@ async function main() {
     where: { email: adminEmail.toLowerCase() },
     create: {
       email: adminEmail.toLowerCase(),
-      name: "Administrador B16",
+      name: "Felipe Belloni",
       passwordHash: adminHash,
       role: "ADMIN",
       status: "ACTIVE"
