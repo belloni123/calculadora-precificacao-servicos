@@ -17,7 +17,6 @@ const createUserSchema = z.object({
   phone: z.string().optional().nullable(),
   accessEndsAt: z.string().optional().nullable(),
   password: z.string().refine(isStrongPassword, PASSWORD_POLICY_MESSAGE).optional().nullable(),
-  sendEmail: z.boolean().optional(),
   freeAccess: z.boolean().optional()
 });
 
@@ -160,18 +159,16 @@ export async function POST(request: Request) {
   });
 
   let mailNote: string | null = null;
-  if (parsed.data.sendEmail !== false) {
-    const result = await sendWelcomeEmail({ to: user.email, name: user.name, password }).catch((error) => ({
-      sent: false,
-      reason: String(error)
-    }));
-    if (!result.sent) mailNote = result.reason || "E-mail não enviado.";
-  }
+  const result = await sendWelcomeEmail({ to: user.email, name: user.name, password }).catch((error) => ({
+    sent: false,
+    reason: String(error)
+  }));
+  if (!result.sent) mailNote = result.reason || "E-mail não enviado.";
 
   return NextResponse.json(
     {
       user: { id: user.id, email: user.email, role: user.role },
-      temporaryPassword: parsed.data.sendEmail === false || mailNote ? password : undefined,
+      temporaryPassword: mailNote ? password : undefined,
       mailNote
     },
     { status: 201 }
