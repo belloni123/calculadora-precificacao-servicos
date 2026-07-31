@@ -511,6 +511,13 @@ code {
   border-color: var(--border-strong);
 }
 
+.btn:disabled,
+.icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+  transform: none;
+}
+
 .btn.primary {
   border-color: color-mix(in srgb, var(--gold) 76%, var(--charcoal));
   background: var(--gold);
@@ -1238,6 +1245,139 @@ input[type="range"] {
   gap: 16px;
 }
 
+.webhook-explainer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid color-mix(in srgb, var(--gold) 38%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--gold) 9%, var(--surface));
+  padding: 16px;
+}
+
+.webhook-explainer > svg {
+  color: var(--gold);
+}
+
+.webhook-explainer strong {
+  display: block;
+  font-size: 14px;
+}
+
+.webhook-explainer p {
+  max-width: 850px;
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.webhook-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.webhook-step {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+  border-top: 1px solid var(--border);
+  padding: 22px 0;
+}
+
+.webhook-step:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.webhook-step:last-child {
+  padding-bottom: 2px;
+}
+
+.webhook-step-number {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--gold);
+  color: var(--charcoal);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.webhook-step-content {
+  min-width: 0;
+}
+
+.webhook-step-content h3 {
+  margin: 4px 0 6px;
+  font-size: 15px;
+}
+
+.webhook-step-content > p {
+  max-width: 880px;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.webhook-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.webhook-field {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.webhook-field > span {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.webhook-field code {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.webhook-token-empty {
+  color: var(--faint);
+  font-family: inherit;
+  font-style: italic;
+}
+
+.webhook-help-link {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  color: color-mix(in srgb, var(--gold) 68%, var(--text));
+  font-size: 13px;
+  font-weight: 850;
+  text-decoration: none;
+}
+
+.webhook-help-link:hover {
+  text-decoration: underline;
+}
+
+.webhook-test-button {
+  margin-top: 18px;
+}
+
 .panel-copy {
   max-width: 860px;
   margin: -4px 0 2px;
@@ -1343,6 +1483,11 @@ input[type="range"] {
 .status-pill.active {
   background: color-mix(in srgb, var(--positive) 12%, var(--surface));
   color: var(--positive);
+}
+
+.status-pill.pending {
+  background: var(--surface-2);
+  color: var(--muted);
 }
 
 .status-pill.blocked {
@@ -1513,6 +1658,31 @@ input[type="range"] {
   .panel-footer .btn,
   .copy-row .btn {
     width: 100%;
+  }
+
+  .webhook-step {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .webhook-step-number {
+    width: 28px;
+    height: 28px;
+  }
+
+  .webhook-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .webhook-actions .btn,
+  .webhook-actions .status-pill,
+  .webhook-test-button {
+    width: 100%;
+  }
+
+  .webhook-actions .status-pill {
+    min-height: 36px;
   }
 
   .result-card > strong {
