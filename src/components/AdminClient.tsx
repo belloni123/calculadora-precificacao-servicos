@@ -471,7 +471,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
                     <option value="BLOCKED">Bloqueado</option>
                     <option value="PENDING">Pendente</option>
                   </select>
-                  {user.tenant ? (
+                  {user.tenant && user.role !== "ADMIN" ? (
                     <>
                       <select
                         value={user.tenant.status}
