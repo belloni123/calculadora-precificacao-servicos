@@ -11,6 +11,7 @@ function rateLimitFor(pathname: string, method: string) {
   if (pathname.startsWith("/api/webhooks/")) return { limit: 240, windowMs: 60 * 1000, name: "webhook" };
   if (pathname.startsWith("/api/public/")) return { limit: 120, windowMs: 60 * 1000, name: "public-api" };
   if (pathname.startsWith("/api/admin/")) return { limit: 180, windowMs: 60 * 1000, name: "admin-api" };
+  if (pathname.startsWith("/api/user/")) return { limit: 120, windowMs: 60 * 1000, name: "user-api" };
   if (pathname.startsWith("/api/stock")) return { limit: 180, windowMs: 60 * 1000, name: "stock-api" };
   return null;
 }
@@ -50,6 +51,7 @@ function setSecurityHeaders(response: NextResponse) {
     "img-src 'self' data: https:",
     "font-src 'self' data:",
     "connect-src 'self'",
+    "frame-src https://www.youtube-nocookie.com",
     `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
     isProduction ? "upgrade-insecure-requests" : ""
@@ -60,7 +62,7 @@ function setSecurityHeaders(response: NextResponse) {
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("Referrer-Policy", "no-referrer");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
   response.headers.set("Cross-Origin-Resource-Policy", "same-origin");

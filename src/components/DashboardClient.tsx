@@ -2,8 +2,10 @@
 
 import {
   AlertCircle,
+  BookOpen,
   Calculator,
   CheckCircle2,
+  CirclePlay,
   ClipboardList,
   FileSpreadsheet,
   LogOut,
@@ -22,8 +24,11 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { FinancialGuideModal } from "@/components/FinancialGuideModal";
 import { SupportButton } from "@/components/SupportButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { TutorialModal, TutorialPromptModal } from "@/components/TutorialModal";
+import { youtubeVideoId } from "@/lib/youtube";
 
 type StockItem = {
   id: string;
@@ -80,6 +85,8 @@ type DashboardClientProps = {
   };
   initialStock: StockItem[];
   supportWhatsapp?: string;
+  tutorialUrl?: string;
+  tutorialPromptSeenAt?: string | null;
   canManageStock?: boolean;
 };
 
@@ -271,8 +278,19 @@ function parseSpreadsheetUnit(value: SpreadsheetCell): Unit | null {
   return (Object.keys(aliases) as Unit[]).find((candidate) => aliases[candidate].includes(unit)) || null;
 }
 
-export function DashboardClient({ user, initialStock, supportWhatsapp, canManageStock = true }: DashboardClientProps) {
+export function DashboardClient({
+  user,
+  initialStock,
+  supportWhatsapp,
+  tutorialUrl = "",
+  tutorialPromptSeenAt,
+  canManageStock = true
+}: DashboardClientProps) {
   const [tab, setTab] = useState<"calc" | "stock">("calc");
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const hasTutorial = Boolean(youtubeVideoId(tutorialUrl));
+  const [tutorialPromptOpen, setTutorialPromptOpen] = useState(hasTutorial && !tutorialPromptSeenAt);
   const [margin, setMargin] = useState(0);
   const [targetOpen, setTargetOpen] = useState(false);
   const [targetPrice, setTargetPrice] = useState(0);
@@ -534,6 +552,16 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
     window.location.href = "/login";
   }
 
+  async function answerTutorialPrompt(watch: boolean) {
+    setTutorialPromptOpen(false);
+    await fetch("/api/user/tutorial-prompt", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seen: true })
+    }).catch(() => null);
+    if (watch) setTutorialOpen(true);
+  }
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -544,6 +572,16 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
           </span>
         </div>
         <div className="header-actions">
+          <button className="btn ghost resource-btn" type="button" onClick={() => setGuideOpen(true)}>
+            <BookOpen size={17} />
+            Guia Financeiro
+          </button>
+          {hasTutorial ? (
+            <button className="btn ghost resource-btn" type="button" onClick={() => setTutorialOpen(true)}>
+              <CirclePlay size={17} />
+              Assista ao Tutorial
+            </button>
+          ) : null}
           {user.isAdmin ? (
             <a className="btn ghost" href="/admin">
               <UserCog size={17} />
@@ -1091,6 +1129,13 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
         </section>
       )}
 
+      <FinancialGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <TutorialModal open={tutorialOpen} url={tutorialUrl} onClose={() => setTutorialOpen(false)} />
+      <TutorialPromptModal
+        open={tutorialPromptOpen}
+        onAccept={() => void answerTutorialPrompt(true)}
+        onDecline={() => void answerTutorialPrompt(false)}
+      />
       <SupportButton phone={supportWhatsapp} />
     </main>
   );

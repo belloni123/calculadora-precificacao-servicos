@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS "User" (
   "status" TEXT NOT NULL DEFAULT 'ACTIVE',
   "mustChangePassword" BOOLEAN NOT NULL DEFAULT false,
   "preferredTheme" TEXT NOT NULL DEFAULT 'light',
+  "tutorialPromptSeenAt" DATETIME,
   "lastLoginAt" DATETIME,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" DATETIME NOT NULL,
@@ -95,6 +96,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email");
 CREATE INDEX IF NOT EXISTS "User_tenantId_idx" ON "User"("tenantId");
 CREATE INDEX IF NOT EXISTS "User_role_idx" ON "User"("role");
 CREATE INDEX IF NOT EXISTS "User_status_idx" ON "User"("status");
+CREATE INDEX IF NOT EXISTS "User_lastLoginAt_idx" ON "User"("lastLoginAt");
 CREATE INDEX IF NOT EXISTS "StockItem_tenantId_idx" ON "StockItem"("tenantId");
 CREATE UNIQUE INDEX IF NOT EXISTS "PasswordResetToken_tokenHash_key" ON "PasswordResetToken"("tokenHash");
 CREATE INDEX IF NOT EXISTS "PasswordResetToken_userId_idx" ON "PasswordResetToken"("userId");

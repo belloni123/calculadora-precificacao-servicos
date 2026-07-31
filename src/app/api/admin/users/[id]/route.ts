@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminApiUser } from "@/lib/api";
 import { db } from "@/lib/db";
+import { deleteUsersSafely } from "@/lib/admin-user-management";
 import { PASSWORD_POLICY_MESSAGE, hashPassword, isStrongPassword, normalizeEmail } from "@/lib/security";
 
 const updateUserSchema = z.object({
@@ -20,7 +21,7 @@ type Params = {
 };
 
 export async function PATCH(request: Request, { params }: Params) {
-  const { response } = await requireAdminApiUser();
+  const { user: currentUser, response } = await requireAdminApiUser();
   if (response) return response;
 
   const { id } = await params;
@@ -33,6 +34,21 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const user = await db.user.findUnique({ where: { id }, include: { tenant: true } });
   if (!user) return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
+  if (currentUser?.id === id && parsed.data.userStatus && parsed.data.userStatus !== "ACTIVE") {
+    return NextResponse.json(
+      { error: "Você não pode bloquear ou deixar pendente a própria conta." },
+      { status: 400 }
+    );
+  }
+  if (user.role === "ADMIN" && user.status === "ACTIVE" && parsed.data.userStatus && parsed.data.userStatus !== "ACTIVE") {
+    const activeAdmins = await db.user.count({ where: { role: "ADMIN", status: "ACTIVE" } });
+    if (activeAdmins <= 1) {
+      return NextResponse.json(
+        { error: "O sistema precisa manter pelo menos um administrador ativo." },
+        { status: 400 }
+      );
+    }
+  }
 
   const email = parsed.data.email ? normalizeEmail(parsed.data.email) : undefined;
   if (email && email !== user.email) {
@@ -69,4 +85,15 @@ export async function PATCH(request: Request, { params }: Params) {
   ]);
 
   return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const { user: currentUser, response } = await requireAdminApiUser();
+  if (response) return response;
+
+  const { id } = await params;
+  const result = await deleteUsersSafely([id], currentUser!.id);
+  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+
+  return NextResponse.json({ ok: true, deleted: result.deleted });
 }

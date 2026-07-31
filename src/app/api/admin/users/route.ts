@@ -12,6 +12,7 @@ type AdminUserWithTenant = Prisma.UserGetPayload<{ include: { tenant: true } }>;
 const createUserSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
+  role: z.enum(["ADMIN", "USER"]).default("USER"),
   cpf: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   accessEndsAt: z.string().optional().nullable(),
@@ -20,21 +21,31 @@ const createUserSchema = z.object({
   freeAccess: z.boolean().optional()
 });
 
-function userSearchWhere(query: string): Prisma.UserWhereInput {
-  if (!query) return {};
-
-  return {
-    OR: [
-      { name: { contains: query } },
-      { email: { contains: query } },
-      { cpf: { contains: query } },
-      { phone: { contains: query } },
-      { tenant: { is: { name: { contains: query } } } },
-      { tenant: { is: { email: { contains: query } } } },
-      { tenant: { is: { document: { contains: query } } } },
-      { tenant: { is: { phone: { contains: query } } } }
-    ]
-  };
+function userSearchWhere(
+  query: string,
+  filters: { role?: "ADMIN" | "USER"; status?: "ACTIVE" | "BLOCKED" | "PENDING"; tenantStatus?: "ACTIVE" | "BLOCKED" | "EXPIRED" | "PENDING" }
+): Prisma.UserWhereInput {
+  const conditions: Prisma.UserWhereInput[] = [];
+  if (query) {
+    conditions.push({
+      OR: [
+        { name: { contains: query } },
+        { email: { contains: query } },
+        { cpf: { contains: query } },
+        { phone: { contains: query } },
+        { tenant: { is: { name: { contains: query } } } },
+        { tenant: { is: { email: { contains: query } } } },
+        { tenant: { is: { document: { contains: query } } } },
+        { tenant: { is: { phone: { contains: query } } } }
+      ]
+    });
+  }
+  if (filters.role) conditions.push({ role: filters.role });
+  if (filters.status) conditions.push({ status: filters.status });
+  if (filters.tenantStatus) {
+    conditions.push({ role: "USER" }, { tenant: { is: { status: filters.tenantStatus } } });
+  }
+  return conditions.length ? { AND: conditions } : {};
 }
 
 function serializeAdminUser(user: AdminUserWithTenant) {
@@ -69,7 +80,12 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("q") || "").trim().slice(0, 120);
-  const where = userSearchWhere(query);
+  const role = z.enum(["ADMIN", "USER"]).safeParse(searchParams.get("role")).data;
+  const status = z.enum(["ACTIVE", "BLOCKED", "PENDING"]).safeParse(searchParams.get("status")).data;
+  const tenantStatus = z
+    .enum(["ACTIVE", "BLOCKED", "EXPIRED", "PENDING"])
+    .safeParse(searchParams.get("tenantStatus")).data;
+  const where = userSearchWhere(query, { role, status, tenantStatus });
   const [users, total] = await Promise.all([
     db.user.findMany({
       where,
@@ -84,7 +100,8 @@ export async function GET(request: Request) {
     users: users.map(serializeAdminUser),
     total,
     limit: USERS_PAGE_SIZE,
-    q: query
+    q: query,
+    filters: { role: role || "", status: status || "", tenantStatus: tenantStatus || "" }
   });
 }
 
@@ -106,31 +123,40 @@ export async function POST(request: Request) {
   }
 
   const password = parsed.data.password || makeTemporaryPassword();
-  const accessEndsAt = parsed.data.accessEndsAt ? new Date(parsed.data.accessEndsAt) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  const accessEndsAt =
+    parsed.data.role === "ADMIN"
+      ? null
+      : parsed.data.accessEndsAt
+        ? new Date(parsed.data.accessEndsAt)
+        : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  const passwordHash = await hashPassword(password);
 
-  const tenant = await db.tenant.create({
-    data: {
-      name: parsed.data.name,
-      email,
-      document: parsed.data.cpf || "",
-      phone: parsed.data.phone || "",
-      status: "ACTIVE",
-      accessStartsAt: new Date(),
-      accessEndsAt
-    }
-  });
+  const user = await db.$transaction(async (transaction) => {
+    const tenant = await transaction.tenant.create({
+      data: {
+        name: parsed.data.name,
+        email,
+        document: parsed.data.cpf || "",
+        phone: parsed.data.phone || "",
+        status: "ACTIVE",
+        accessStartsAt: new Date(),
+        accessEndsAt
+      }
+    });
 
-  const user = await db.user.create({
-    data: {
-      tenantId: tenant.id,
-      email,
-      name: parsed.data.name,
-      cpf: parsed.data.cpf || "",
-      phone: parsed.data.phone || "",
-      passwordHash: await hashPassword(password),
-      status: "ACTIVE",
-      mustChangePassword: true
-    }
+    return transaction.user.create({
+      data: {
+        tenantId: tenant.id,
+        email,
+        name: parsed.data.name,
+        cpf: parsed.data.cpf || "",
+        phone: parsed.data.phone || "",
+        passwordHash,
+        role: parsed.data.role,
+        status: "ACTIVE",
+        mustChangePassword: true
+      }
+    });
   });
 
   let mailNote: string | null = null;
@@ -144,7 +170,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json(
     {
-      user: { id: user.id, email: user.email },
+      user: { id: user.id, email: user.email, role: user.role },
       temporaryPassword: parsed.data.sendEmail === false || mailNote ? password : undefined,
       mailNote
     },
