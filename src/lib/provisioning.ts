@@ -12,7 +12,7 @@ export type ProvisionCustomerInput = {
   kiwifyCustomerId?: string | null;
   kiwifySubscriptionId?: string | null;
   password?: string | null;
-  sendEmail?: boolean;
+  forceWelcomeEmail?: boolean;
   extendFromCurrentAccess?: boolean;
 };
 
@@ -26,7 +26,8 @@ export async function provisionCustomerAccess(input: ProvisionCustomerInput) {
       ? existingTenant.accessEndsAt
       : new Date();
   const accessEndsAt = input.accessEndsAt && input.accessEndsAt > new Date() ? input.accessEndsAt : addYears(baseAccess, 1);
-  const temporaryPassword = existingUser ? null : input.password || makeTemporaryPassword();
+  const temporaryPassword = !existingUser || input.forceWelcomeEmail ? input.password || makeTemporaryPassword() : null;
+  const temporaryPasswordHash = temporaryPassword ? await hashPassword(temporaryPassword) : null;
 
   const tenant = await db.tenant.upsert({
     where: { email },
@@ -62,7 +63,10 @@ export async function provisionCustomerAccess(input: ProvisionCustomerInput) {
           name,
           cpf: input.cpf || existingUser.cpf || "",
           phone: input.phone || existingUser.phone || "",
-          status: "ACTIVE"
+          status: "ACTIVE",
+          ...(temporaryPasswordHash
+            ? { passwordHash: temporaryPasswordHash, mustChangePassword: true }
+            : {})
         }
       })
     : await db.user.create({
@@ -72,14 +76,14 @@ export async function provisionCustomerAccess(input: ProvisionCustomerInput) {
           name,
           cpf: input.cpf || "",
           phone: input.phone || "",
-          passwordHash: await hashPassword(temporaryPassword || makeTemporaryPassword()),
+          passwordHash: temporaryPasswordHash!,
           status: "ACTIVE",
           mustChangePassword: true
         }
       });
 
   let mailNote: string | null = null;
-  if (temporaryPassword && input.sendEmail !== false) {
+  if (temporaryPassword) {
     const result = await sendWelcomeEmail({
       to: user.email,
       name: user.name,

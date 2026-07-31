@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 
-const PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@$%*!#?";
+const PASSWORD_UPPERCASE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const PASSWORD_LOWERCASE = "abcdefghijkmnopqrstuvwxyz";
+const PASSWORD_DIGITS = "23456789";
+const PASSWORD_SYMBOLS = "@$%*!#?";
+const PASSWORD_CHARS = `${PASSWORD_UPPERCASE}${PASSWORD_LOWERCASE}${PASSWORD_DIGITS}${PASSWORD_SYMBOLS}`;
 const ENCRYPTED_PREFIX = "enc:v1:";
 
 export function normalizeEmail(email: string) {
@@ -9,8 +13,24 @@ export function normalizeEmail(email: string) {
 }
 
 export function makeTemporaryPassword(length = 18) {
-  const bytes = crypto.randomBytes(length);
-  return Array.from(bytes, (byte) => PASSWORD_CHARS[byte % PASSWORD_CHARS.length]).join("");
+  const safeLength = Math.max(length, 12);
+  const password = [
+    PASSWORD_UPPERCASE[crypto.randomInt(PASSWORD_UPPERCASE.length)],
+    PASSWORD_LOWERCASE[crypto.randomInt(PASSWORD_LOWERCASE.length)],
+    PASSWORD_DIGITS[crypto.randomInt(PASSWORD_DIGITS.length)],
+    PASSWORD_SYMBOLS[crypto.randomInt(PASSWORD_SYMBOLS.length)]
+  ];
+
+  while (password.length < safeLength) {
+    password.push(PASSWORD_CHARS[crypto.randomInt(PASSWORD_CHARS.length)]);
+  }
+
+  for (let index = password.length - 1; index > 0; index -= 1) {
+    const swapIndex = crypto.randomInt(index + 1);
+    [password[index], password[swapIndex]] = [password[swapIndex], password[index]];
+  }
+
+  return password.join("");
 }
 
 export function makeToken(bytes = 32) {

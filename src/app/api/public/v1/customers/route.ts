@@ -11,8 +11,7 @@ const createCustomerSchema = z.object({
   cpf: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   accessEndsAt: z.string().optional().nullable(),
-  password: z.string().refine(isStrongPassword, PASSWORD_POLICY_MESSAGE).optional().nullable(),
-  sendEmail: z.boolean().optional()
+  password: z.string().refine(isStrongPassword, PASSWORD_POLICY_MESSAGE).optional().nullable()
 });
 
 export async function GET(request: Request) {
@@ -65,8 +64,7 @@ export async function POST(request: Request) {
     cpf: parsed.data.cpf,
     phone: parsed.data.phone,
     accessEndsAt: parsed.data.accessEndsAt ? new Date(parsed.data.accessEndsAt) : null,
-    password: parsed.data.password,
-    sendEmail: parsed.data.sendEmail
+    password: parsed.data.password
   });
 
   return NextResponse.json(
@@ -80,7 +78,7 @@ export async function POST(request: Request) {
         tenantStatus: result.tenant.status,
         accessEndsAt: result.accessEndsAt
       },
-      temporaryPassword: parsed.data.sendEmail === false || result.mailNote ? result.temporaryPassword : undefined,
+      temporaryPassword: result.mailNote ? result.temporaryPassword : undefined,
       mailNote: result.mailNote
     },
     { status: result.action === "created" ? 201 : 200 }

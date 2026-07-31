@@ -5,6 +5,8 @@ import { blockCustomerAccess, provisionCustomerAccess } from "@/lib/provisioning
 import { getSettings } from "@/lib/settings";
 import { normalizeEmail } from "@/lib/security";
 
+const WELCOME_EMAIL_FAILURE = "Falha ao enviar o e-mail de acesso:";
+
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
   let payload: unknown;
@@ -79,6 +81,8 @@ export async function POST(request: NextRequest) {
     }
 
     const email = normalizeEmail(parsed.email);
+    const retryWelcomeEmail =
+      existing?.status === "FAILED" && Boolean(existing.error?.startsWith(WELCOME_EMAIL_FAILURE));
     const result = await provisionCustomerAccess({
       email,
       name: parsed.name,
@@ -87,8 +91,21 @@ export async function POST(request: NextRequest) {
       accessEndsAt: parsed.accessEndsAt,
       kiwifyCustomerId: parsed.customerId,
       kiwifySubscriptionId: parsed.subscriptionId,
+      forceWelcomeEmail: retryWelcomeEmail,
       extendFromCurrentAccess: parsed.eventType === "subscription_renewed"
     });
+
+    if (result.mailNote) {
+      const deliveryError = `${WELCOME_EMAIL_FAILURE} ${result.mailNote}`;
+      await db.webhookEvent.update({
+        where: { id: event.id },
+        data: { status: "FAILED", processedAt: new Date(), error: deliveryError }
+      });
+      return NextResponse.json(
+        { error: "A conta foi criada, mas o e-mail de acesso não pôde ser enviado. O webhook pode ser reenviado." },
+        { status: 502 }
+      );
+    }
 
     await db.webhookEvent.update({
       where: { id: event.id },
@@ -102,6 +119,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       action: result.action,
+      welcomeEmailSent: result.action === "created" || retryWelcomeEmail,
       accessEndsAt: result.accessEndsAt
     });
   } catch (error) {

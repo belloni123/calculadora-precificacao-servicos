@@ -271,8 +271,7 @@ export function AdminClient({
         phone: String(form.get("phone") || ""),
         accessEndsAt: String(form.get("accessEndsAt") || ""),
         password: String(form.get("password") || "") || undefined,
-        freeAccess: true,
-        sendEmail: form.get("sendEmail") === "on"
+        freeAccess: true
       })
     });
     const data = await response.json().catch(() => ({}));
@@ -284,7 +283,11 @@ export function AdminClient({
       await refreshStats();
       formElement.reset();
       setCreateRole("USER");
-      showMessage(data.user?.role === "ADMIN" ? "Administrador criado." : "Acesso gratuito criado.");
+      if (data.mailNote) {
+        showMessage(`Conta criada, mas o e-mail não foi enviado: ${data.mailNote}`, "danger");
+      } else {
+        showMessage(data.user?.role === "ADMIN" ? "Administrador criado e e-mail enviado." : "Acesso criado e e-mail enviado.");
+      }
     } else {
       showMessage(data.error || "Não foi possível criar o usuário.", "danger");
     }
@@ -544,10 +547,7 @@ export function AdminClient({
                   Acesso gratuito
                 </label>
               ) : null}
-              <label className="check-row">
-                <input name="sendEmail" type="checkbox" defaultChecked />
-                Enviar e-mail
-              </label>
+              <p className="admin-email-notice">Os dados de acesso serão enviados automaticamente por e-mail.</p>
               <button className="btn primary" disabled={creating}>
                 {creating ? <Loader2 className="spin" size={17} /> : createRole === "ADMIN" ? <ShieldCheck size={17} /> : <Gift size={17} />}
                 {createRole === "ADMIN" ? "Criar administrador" : "Liberar acesso"}

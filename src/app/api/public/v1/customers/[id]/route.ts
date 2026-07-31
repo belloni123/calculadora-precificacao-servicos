@@ -9,8 +9,7 @@ const updateSchema = z.object({
   cpf: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   accessEndsAt: z.string().optional().nullable(),
-  status: z.enum(["ACTIVE", "BLOCKED", "EXPIRED"]).optional(),
-  sendEmail: z.boolean().optional()
+  status: z.enum(["ACTIVE", "BLOCKED", "EXPIRED"]).optional()
 });
 
 type Params = {
@@ -82,8 +81,7 @@ export async function PATCH(request: Request, { params }: Params) {
     email: user.email,
     cpf: parsed.data.cpf ?? user.cpf,
     phone: parsed.data.phone ?? user.phone,
-    accessEndsAt: parsed.data.accessEndsAt ? new Date(parsed.data.accessEndsAt) : user.tenant?.accessEndsAt || null,
-    sendEmail: parsed.data.sendEmail
+    accessEndsAt: parsed.data.accessEndsAt ? new Date(parsed.data.accessEndsAt) : user.tenant?.accessEndsAt || null
   });
 
   return NextResponse.json({

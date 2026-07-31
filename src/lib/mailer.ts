@@ -60,20 +60,37 @@ export async function sendWelcomeEmail(input: {
 
   const loginUrl = await appUrl("/login");
   const safeName = escapeHtml(input.name || "cliente");
+  const safeEmail = escapeHtml(input.to);
   const safePassword = escapeHtml(input.password);
+  const safeLoginUrl = escapeHtml(loginUrl);
 
   await transport.transporter.sendMail({
     to: input.to,
     from: transport.from,
-    subject: "Seu acesso à Calculadora de Precificação de Serviços",
-    text: `Olá, ${input.name}.\n\nSeu acesso foi liberado.\n\nLogin: ${input.to}\nSenha temporária: ${input.password}\n\nAcesse: ${loginUrl}`,
+    subject: "Parabéns! Seu acesso à CPS está pronto",
+    text: `Olá, ${input.name}.\n\nParabéns pela sua aquisição! É um prazer receber você na Calculadora de Precificação de Serviços (CPS).\n\nSeu acesso já está disponível:\n\nLink de login: ${loginUrl}\nE-mail: ${input.to}\nSenha temporária: ${input.password}\n\nPor segurança, recomendamos que você altere a senha após o primeiro acesso.\n\nEsperamos que a CPS ajude você a precificar seus serviços com mais clareza e segurança.\n\nAtenciosamente,\nEquipe CPS`,
     html: `
-      <div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">
-        <h1 style="font-size:22px;margin:0 0 12px">Seu acesso foi liberado</h1>
-        <p>Olá, ${safeName}.</p>
-        <p>Use os dados abaixo para acessar a Calculadora de Precificação de Serviços.</p>
-        <p><strong>Login:</strong> ${escapeHtml(input.to)}<br><strong>Senha temporária:</strong> ${safePassword}</p>
-        <p><a href="${loginUrl}" style="color:#0f766e;font-weight:bold">Acessar calculadora</a></p>
+      <div style="margin:0;background:#f4f5f7;padding:32px 16px;font-family:Arial,sans-serif;color:#2b2b2b;line-height:1.6">
+        <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #e1e3e6;border-radius:8px;overflow:hidden">
+          <div style="background:#2b2b2b;padding:20px 28px;color:#ffffff">
+            <strong style="font-size:22px;color:#f7c515">CPS</strong>
+            <span style="display:block;margin-top:3px;font-size:13px;color:#d1d1d1">Calculadora de Precificação de Serviços</span>
+          </div>
+          <div style="padding:28px">
+            <h1 style="font-size:24px;line-height:1.25;margin:0 0 16px;color:#2b2b2b">Parabéns! Seu acesso está pronto.</h1>
+            <p>Olá, ${safeName}.</p>
+            <p>É um prazer receber você na CPS. Sua conta foi criada e a plataforma já está disponível.</p>
+            <div style="margin:22px 0;padding:18px;background:#f7f7f7;border-left:4px solid #f7c515;border-radius:6px">
+              <p style="margin:0 0 8px"><strong>Link de login:</strong><br><a href="${safeLoginUrl}" style="color:#2b2b2b">${safeLoginUrl}</a></p>
+              <p style="margin:0 0 8px"><strong>E-mail:</strong><br>${safeEmail}</p>
+              <p style="margin:0"><strong>Senha temporária:</strong><br><span style="font-family:monospace;font-size:16px">${safePassword}</span></p>
+            </div>
+            <p style="margin:22px 0"><a href="${safeLoginUrl}" style="display:inline-block;background:#f7c515;color:#2b2b2b;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:6px">Acessar a plataforma</a></p>
+            <p style="font-size:13px;color:#62656a">Por segurança, recomendamos que você altere a senha após o primeiro acesso.</p>
+            <p>Esperamos que a CPS ajude você a precificar seus serviços com mais clareza e segurança.</p>
+            <p style="margin-bottom:0">Atenciosamente,<br><strong>Equipe CPS</strong></p>
+          </div>
+        </div>
       </div>
     `
   });
