@@ -5,6 +5,7 @@ import {
   Check,
   Clipboard,
   Copy,
+  ExternalLink,
   Gift,
   KeyRound,
   Loader2,
@@ -13,6 +14,7 @@ import {
   Search,
   ServerCog,
   Shield,
+  ShieldCheck,
   UserCog,
   Users,
   X
@@ -105,6 +107,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
     const base = String(settings["app.domain"] || "https://calculadora.agenciab16.com.br").replace(/\/$/, "");
     return `${base}/api/webhooks/kiwify`;
   }, [settings]);
+  const webhookToken = String(settings["kiwify.webhookToken"] || "");
 
   function showMessage(text: string, tone: MessageTone = "success") {
     setMessage(text);
@@ -245,26 +248,41 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
   }
 
   async function copyEndpoint() {
-    await navigator.clipboard.writeText(endpoint);
-    showMessage("URL copiada.");
+    await copyText(endpoint, "URL copiada.");
   }
 
   async function copyText(value: string, label = "Copiado.") {
-    await navigator.clipboard.writeText(value);
-    showMessage(label);
+    if (!value) {
+      showMessage("Gere o token antes de copiá-lo.", "danger");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(value);
+      showMessage(label);
+    } catch {
+      showMessage("Não foi possível copiar. Selecione o conteúdo e copie manualmente.", "danger");
+    }
   }
 
   async function generateWebhook() {
+    if (webhookToken) {
+      const confirmed = window.confirm(
+        "Gerar um novo token invalida o token atual. Depois, será necessário atualizar o webhook na Kiwify. Deseja continuar?"
+      );
+      if (!confirmed) return;
+    }
+
     setWebhookBusy(true);
     const response = await fetch("/api/admin/webhook/config", { method: "POST" });
     const data = await response.json().catch(() => ({}));
     setWebhookBusy(false);
     if (response.ok) {
       setSettings(data.settings || settings);
-      showMessage("Webhook criado. Copie a URL e o token para a Kiwify.");
+      showMessage("Token gerado. Agora cadastre a URL e o token na Kiwify.");
       return;
     }
-    showMessage(data.error || "Não foi possível criar o webhook.", "danger");
+    showMessage(data.error || "Não foi possível gerar o token.", "danger");
   }
 
   async function testWebhook() {
@@ -558,42 +576,104 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
         <section className="panel webhook-panel animate-in">
           <div className="panel-title">
             <KeyRound size={18} />
-            <h2>Endpoint da Kiwify</h2>
+            <h2>Integração com a Kiwify</h2>
           </div>
-          <p className="panel-copy">
-            Gere o webhook aqui e cadastre estes dados na Kiwify. Quando chegar `compra_aprovada` ou `subscription_renewed`, o sistema cria ou reativa o cliente e envia o e-mail de acesso.
-          </p>
-          <div className="copy-row">
-            <code>{endpoint}</code>
-            <button className="btn ghost" type="button" onClick={copyEndpoint}>
-              <Clipboard size={17} />
-              Copiar
-            </button>
+          <div className="webhook-explainer">
+            <ShieldCheck size={20} />
+            <div>
+              <strong>O token é a senha de segurança do webhook.</strong>
+              <p>
+                A calculadora compara esse token com o valor enviado pela Kiwify. Assim, chamadas falsas não conseguem criar, renovar ou bloquear acessos.
+              </p>
+            </div>
           </div>
-          <div className="copy-row">
-            <code>{String(settings["kiwify.webhookToken"] || "Token ainda não gerado")}</code>
-            <button className="btn ghost" type="button" onClick={() => copyText(String(settings["kiwify.webhookToken"] || ""), "Token copiado.")}>
-              <Clipboard size={17} />
-              Copiar token
-            </button>
-          </div>
-          <div className="panel-footer start">
-            <button className="btn primary" type="button" disabled={webhookBusy} onClick={generateWebhook}>
-              {webhookBusy ? <Loader2 className="spin" size={17} /> : <KeyRound size={17} />}
-              Criar webhook
-            </button>
-            <button className="btn ghost" type="button" disabled={webhookBusy} onClick={testWebhook}>
-              {webhookBusy ? <Loader2 className="spin" size={17} /> : <ServerCog size={17} />}
-              Testar webhook
-            </button>
-          </div>
-          <div className="trigger-list">
-            {["compra_aprovada", "subscription_renewed", "subscription_canceled", "subscription_late", "compra_reembolsada", "chargeback"].map(
-              (trigger) => (
-                <span key={trigger}>{trigger}</span>
-              )
-            )}
-          </div>
+
+          <ol className="webhook-steps">
+            <li className="webhook-step">
+              <span className="webhook-step-number">1</span>
+              <div className="webhook-step-content">
+                <h3>Gere o token de segurança</h3>
+                <p>Faça isso uma única vez. Gere outro token somente se precisar substituir o atual.</p>
+                <div className="webhook-actions">
+                  <button className={webhookToken ? "btn ghost" : "btn primary"} type="button" disabled={webhookBusy} onClick={generateWebhook}>
+                    {webhookBusy ? <Loader2 className="spin" size={17} /> : <KeyRound size={17} />}
+                    {webhookToken ? "Trocar token" : "Gerar token"}
+                  </button>
+                  <span className={webhookToken ? "status-pill active" : "status-pill pending"}>
+                    {webhookToken ? "Token gerado" : "Token pendente"}
+                  </span>
+                </div>
+              </div>
+            </li>
+
+            <li className="webhook-step">
+              <span className="webhook-step-number">2</span>
+              <div className="webhook-step-content">
+                <h3>Cadastre o webhook na Kiwify</h3>
+                <p>
+                  Na Kiwify, acesse <strong>Apps → Webhooks → Criar Webhook</strong>. Escolha o produto e cole os dois dados abaixo nos campos correspondentes.
+                </p>
+
+                <div className="webhook-field">
+                  <span>Campo URL na Kiwify</span>
+                  <div className="copy-row">
+                    <code>{endpoint}</code>
+                    <button className="btn ghost" type="button" onClick={copyEndpoint}>
+                      <Clipboard size={17} />
+                      Copiar URL
+                    </button>
+                  </div>
+                </div>
+
+                <div className="webhook-field">
+                  <span>Campo Token na Kiwify</span>
+                  <div className="copy-row">
+                    <code className={!webhookToken ? "webhook-token-empty" : ""}>
+                      {webhookToken || "Primeiro, gere o token no passo 1"}
+                    </code>
+                    <button
+                      className="btn ghost"
+                      type="button"
+                      disabled={!webhookToken}
+                      onClick={() => copyText(webhookToken, "Token copiado.")}
+                    >
+                      <Clipboard size={17} />
+                      Copiar token
+                    </button>
+                  </div>
+                </div>
+
+                <a
+                  className="webhook-help-link"
+                  href="https://ajuda.kiwify.com.br/pt-br/article/como-funcionam-os-webhooks-2ydtgl/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Ver instruções oficiais da Kiwify
+                  <ExternalLink size={15} />
+                </a>
+              </div>
+            </li>
+
+            <li className="webhook-step">
+              <span className="webhook-step-number">3</span>
+              <div className="webhook-step-content">
+                <h3>Selecione os eventos e teste</h3>
+                <p>Marque estes eventos ao criar o webhook na Kiwify:</p>
+                <div className="trigger-list">
+                  {["compra_aprovada", "subscription_renewed", "subscription_canceled", "subscription_late", "compra_reembolsada", "chargeback"].map(
+                    (trigger) => (
+                      <span key={trigger}>{trigger}</span>
+                    )
+                  )}
+                </div>
+                <button className="btn primary webhook-test-button" type="button" disabled={webhookBusy || !webhookToken} onClick={testWebhook}>
+                  {webhookBusy ? <Loader2 className="spin" size={17} /> : <ServerCog size={17} />}
+                  Testar integração
+                </button>
+              </div>
+            </li>
+          </ol>
         </section>
       ) : null}
 
