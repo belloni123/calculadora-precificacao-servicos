@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const parsed = loginSchema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Informe e-mail e senha validos." }, { status: 400 });
+    return NextResponse.json({ error: "Informe um e-mail e uma senha válidos." }, { status: 400 });
   }
 
   const email = normalizeEmail(parsed.data.email);
@@ -34,11 +34,11 @@ export async function POST(request: Request) {
   });
 
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
-    return NextResponse.json({ error: "E-mail ou senha invalidos." }, { status: 401 });
+    return NextResponse.json({ error: "E-mail ou senha inválidos." }, { status: 401 });
   }
 
   if (!hasActiveAccess(user)) {
-    return NextResponse.json({ error: "Seu acesso esta bloqueado ou expirado." }, { status: 403 });
+    return NextResponse.json({ error: "Seu acesso está bloqueado ou expirado." }, { status: 403 });
   }
 
   await db.user.update({

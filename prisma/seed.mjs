@@ -8,7 +8,7 @@ const encryptedPrefix = "enc:v1:";
 function encryptionKey() {
   const source = process.env.SETTINGS_ENCRYPTION_KEY || process.env.AUTH_SECRET || "";
   if (process.env.NODE_ENV === "production" && source.length < 32) {
-    throw new Error("SETTINGS_ENCRYPTION_KEY ou AUTH_SECRET precisa ter pelo menos 32 caracteres em producao.");
+    throw new Error("SETTINGS_ENCRYPTION_KEY ou AUTH_SECRET precisa ter pelo menos 32 caracteres em produção.");
   }
   return crypto.createHash("sha256").update(source || "local-settings-key").digest();
 }
@@ -25,7 +25,7 @@ function encryptSecretValue(value) {
 }
 
 const defaults = {
-  "app.name": "Calculadora de Precificacao de Servicos",
+  "app.name": "Calculadora de Precificação de Serviços",
   "app.domain": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   "support.whatsapp": "",
   "kiwify.webhookToken": "",
@@ -35,7 +35,7 @@ const defaults = {
   "smtp.security": process.env.SMTP_SECURITY || (String(process.env.SMTP_SECURE || "true") === "true" ? "ssl" : "tls"),
   "smtp.user": process.env.SMTP_USER || "",
   "smtp.pass": encryptSecretValue(process.env.SMTP_PASS || ""),
-  "smtp.fromName": process.env.SMTP_FROM_NAME || "Calculadora de Precificacao de Servicos",
+  "smtp.fromName": process.env.SMTP_FROM_NAME || "Calculadora de Precificação de Serviços",
   "smtp.fromEmail": process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER || ""
 };
 
@@ -102,7 +102,7 @@ async function main() {
           {
             tenantId: demoTenant.id,
             sku: "TNT-001",
-            name: "Tinta latex branca",
+            name: "Tinta látex branca",
             purchaseUnit: "L",
             packageQuantity: 1,
             packagePrice: 20

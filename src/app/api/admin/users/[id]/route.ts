@@ -28,16 +28,16 @@ export async function PATCH(request: Request, { params }: Params) {
   const parsed = updateUserSchema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Dados invalidos." }, { status: 400 });
+    return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   }
 
   const user = await db.user.findUnique({ where: { id }, include: { tenant: true } });
-  if (!user) return NextResponse.json({ error: "Usuario nao encontrado." }, { status: 404 });
+  if (!user) return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
 
   const email = parsed.data.email ? normalizeEmail(parsed.data.email) : undefined;
   if (email && email !== user.email) {
     const alreadyExists = await db.user.findUnique({ where: { email } });
-    if (alreadyExists) return NextResponse.json({ error: "E-mail ja esta em uso." }, { status: 409 });
+    if (alreadyExists) return NextResponse.json({ error: "E-mail já está em uso." }, { status: 409 });
   }
 
   const userData = {

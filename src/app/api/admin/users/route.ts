@@ -96,13 +96,13 @@ export async function POST(request: Request) {
   const parsed = createUserSchema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Dados invalidos." }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0]?.message || "Dados inválidos." }, { status: 400 });
   }
 
   const email = normalizeEmail(parsed.data.email);
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) {
-    return NextResponse.json({ error: "Ja existe um usuario com este e-mail." }, { status: 409 });
+    return NextResponse.json({ error: "Já existe um usuário com este e-mail." }, { status: 409 });
   }
 
   const password = parsed.data.password || makeTemporaryPassword();
@@ -139,7 +139,7 @@ export async function POST(request: Request) {
       sent: false,
       reason: String(error)
     }));
-    if (!result.sent) mailNote = result.reason || "E-mail nao enviado.";
+    if (!result.sent) mailNote = result.reason || "E-mail não enviado.";
   }
 
   return NextResponse.json(

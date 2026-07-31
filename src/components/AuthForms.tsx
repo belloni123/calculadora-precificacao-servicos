@@ -3,7 +3,6 @@
 import { ArrowLeft, Loader2, LockKeyhole, Mail } from "lucide-react";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { BrandLogo } from "@/components/BrandLogo";
 import { PasswordInput } from "@/components/PasswordInput";
 
 type Mode = "login" | "forgot" | "reset";
@@ -36,7 +35,7 @@ export function LoginForm() {
     setLoading(false);
 
     if (!response.ok) {
-      setMessage(data.error || "Nao foi possivel entrar.");
+      setMessage(data.error || "Não foi possível entrar.");
       return;
     }
 
@@ -60,7 +59,7 @@ export function LoginForm() {
           Entrar
         </button>
         <Link className="auth-link" href="/forgot-password">
-          Esqueci minha senha
+          Esqueceu sua senha?
         </Link>
       </form>
     </AuthPanel>
@@ -81,7 +80,7 @@ export function ForgotPasswordForm() {
       body: JSON.stringify({ email: String(form.get("email") || "") })
     });
     setLoading(false);
-    setMessage("Se o e-mail existir, enviaremos um link de redefinicao.");
+    setMessage("Se o e-mail existir, enviaremos um link de redefinição.");
   }
 
   return (
@@ -123,7 +122,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
     if (password !== confirm) {
       setLoading(false);
-      setMessage("As senhas nao conferem.");
+      setMessage("As senhas não conferem.");
       return;
     }
 
@@ -136,7 +135,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     setLoading(false);
 
     if (!response.ok) {
-      setMessage(data.error || "Nao foi possivel redefinir.");
+      setMessage(data.error || "Não foi possível redefinir.");
       return;
     }
 
@@ -166,18 +165,18 @@ export function ResetPasswordForm({ token }: { token: string }) {
 
 function AuthPanel({ children, mode }: { children: React.ReactNode; mode: Mode }) {
   const title =
-    mode === "login" ? "Acesse sua calculadora" : mode === "forgot" ? "Recuperar senha" : "Criar nova senha";
+    mode === "login" ? "Bem-vindo de volta" : mode === "forgot" ? "Recupere seu acesso" : "Crie uma nova senha";
   const subtitle =
     mode === "login"
-      ? "Calculadora de Precificacao de Servicos"
+      ? "Entre na sua conta para continuar."
       : mode === "forgot"
-        ? "Informe o e-mail usado na compra"
-        : "Defina uma senha segura para continuar";
+        ? "Informe o e-mail utilizado no cadastro."
+        : "Defina uma senha segura para continuar.";
 
   return (
     <section className="auth-panel animate-in">
-      <BrandLogo />
       <div className="auth-title">
+        <p>{mode === "login" ? "Acesso seguro" : "Conta B16 Calc"}</p>
         <h1>{title}</h1>
         <span>{subtitle}</span>
       </div>

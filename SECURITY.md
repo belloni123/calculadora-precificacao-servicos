@@ -2,22 +2,22 @@
 
 ## Segredos
 
-- Nunca commitar `.env`, bancos SQLite de producao, tokens da Kiwify, API keys, senhas SMTP ou `AUTH_SECRET`.
-- Em producao, configure os segredos pelo Coolify.
-- `AUTH_SECRET` precisa ter pelo menos 32 caracteres aleatorios.
-- `SETTINGS_ENCRYPTION_KEY` e recomendado para criptografar segredos salvos no painel, como senha SMTP. Se nao for definido, o app usa `AUTH_SECRET`.
+- Nunca faça commit de `.env`, bancos SQLite de produção, tokens da Kiwify, chaves de API, senhas SMTP ou `AUTH_SECRET`.
+- Em produção, configure os segredos pelo Coolify.
+- `AUTH_SECRET` precisa ter pelo menos 32 caracteres aleatórios.
+- `SETTINGS_ENCRYPTION_KEY` é recomendado para criptografar segredos salvos no painel, como a senha SMTP. Se não for definido, o app usa `AUTH_SECRET`.
 
 ## Controles do app
 
-- Cookies de sessao sao `httpOnly`, `secure` em producao, `sameSite=strict` e expiram em 8 horas.
-- Rotas administrativas exigem usuario `ADMIN`.
+- Cookies de sessão são `httpOnly`, `secure` em produção, `sameSite=strict` e expiram em 8 horas.
+- Rotas administrativas exigem usuário `ADMIN`.
 - Rotas de cliente exigem tenant ativo e acesso dentro da validade.
-- Rotas mutaveis autenticadas passam por checagem de `Origin`/`Referer`.
-- Login, recuperacao, API publica, admin e webhooks possuem rate limit por IP.
-- Senhas novas precisam ter ao menos 12 caracteres com maiuscula, minuscula, numero e simbolo.
+- Rotas mutáveis autenticadas passam por checagem de `Origin`/`Referer`.
+- Login, recuperação, API pública, admin e webhooks possuem limite de requisições por IP.
+- Senhas novas precisam ter ao menos 12 caracteres com letra maiúscula, minúscula, número e símbolo.
 - API aberta usa token Bearer armazenado apenas como hash.
-- Token da Kiwify e comparado em tempo constante.
-- Senha SMTP salva pelo painel e criptografada no banco.
+- O token da Kiwify é comparado em tempo constante.
+- A senha SMTP salva pelo painel é criptografada no banco.
 
 ## Cloudflare recomendado
 
@@ -30,11 +30,11 @@
   - `POST /api/auth/reset-password`
   - `/api/public/*`
   - `/api/webhooks/kiwify`
-- Bloquear paises/ASNs indesejados se o publico for Brasil.
+- Bloquear países/ASNs indesejados se o público for o Brasil.
 
 ## Coolify
 
-Variaveis obrigatorias:
+Variáveis obrigatórias:
 
 ```bash
 DATABASE_URL=file:/app/data/prod.db

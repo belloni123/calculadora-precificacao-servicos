@@ -10,6 +10,7 @@ import {
   Search,
   Target,
   Trash2,
+  UserCog,
   WalletCards
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -62,9 +63,11 @@ type DashboardClientProps = {
     email: string;
     tenantName: string;
     accessEndsAt: string | null;
+    isAdmin?: boolean;
   };
   initialStock: StockItem[];
   supportWhatsapp?: string;
+  canManageStock?: boolean;
 };
 
 const unitMap: Record<Unit, { base: Unit; factor: number; label: string }> = {
@@ -78,8 +81,8 @@ const unitMap: Record<Unit, { base: Unit; factor: number; label: string }> = {
 };
 
 const categories: { value: CostCategory; label: string }[] = [
-  { value: "mao_obra_propria", label: "Mao de obra propria" },
-  { value: "mao_obra_terceirizada", label: "Mao de obra terceirizada" },
+  { value: "mao_obra_propria", label: "Mão de obra própria" },
+  { value: "mao_obra_terceirizada", label: "Mão de obra terceirizada" },
   { value: "almoxarifado", label: "Material do almoxarifado" },
   { value: "material", label: "Material avulso" },
   { value: "ferramenta", label: "Ferramenta/software" },
@@ -115,7 +118,7 @@ function costLineValue(line: CostLine, stock: StockItem[]) {
   return line.mode === "horas" ? Number(line.hours || 0) * Number(line.hourlyRate || 0) : Number(line.value || 0);
 }
 
-export function DashboardClient({ user, initialStock, supportWhatsapp }: DashboardClientProps) {
+export function DashboardClient({ user, initialStock, supportWhatsapp, canManageStock = true }: DashboardClientProps) {
   const [tab, setTab] = useState<"calc" | "stock">("calc");
   const [margin, setMargin] = useState(30);
   const [targetOpen, setTargetOpen] = useState(false);
@@ -125,14 +128,14 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
   const [variables, setVariables] = useState<VariableLine[]>([
     { id: uid(), label: "Impostos (Simples/ISS)", pct: 8 },
-    { id: uid(), label: "Taxa de gateway/cartao", pct: 3.5 },
-    { id: uid(), label: "Comissao de vendas", pct: 0 }
+    { id: uid(), label: "Taxa de gateway/cartão", pct: 3.5 },
+    { id: uid(), label: "Comissão de vendas", pct: 0 }
   ]);
   const [costs, setCosts] = useState<CostLine[]>([
     {
       id: uid(),
       category: "mao_obra_propria",
-      description: "Gestao e execucao",
+      description: "Gestão e execução",
       mode: "horas",
       hours: 20,
       hourlyRate: 80,
@@ -215,6 +218,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
   }
 
   async function saveStock(item: StockItem) {
+    if (!canManageStock) return;
     setSavingStockId(item.id);
     const isNew = item.id.startsWith("tmp-");
     const response = await fetch(isNew ? "/api/stock" : `/api/stock/${item.id}`, {
@@ -235,6 +239,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
   }
 
   async function deleteStock(item: StockItem) {
+    if (!canManageStock) return;
     if (item.id.startsWith("tmp-")) {
       setStock((current) => current.filter((currentItem) => currentItem.id !== item.id));
       return;
@@ -255,10 +260,16 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
         <div className="header-brand">
           <BrandLogo />
           <span className="subtle-text">
-            {user.tenantName} {user.accessEndsAt ? `· acesso ate ${new Date(user.accessEndsAt).toLocaleDateString("pt-BR")}` : ""}
+            {user.tenantName} {user.accessEndsAt ? `· acesso até ${new Date(user.accessEndsAt).toLocaleDateString("pt-BR")}` : ""}
           </span>
         </div>
         <div className="header-actions">
+          {user.isAdmin ? (
+            <a className="btn ghost" href="/admin">
+              <UserCog size={17} />
+              Admin
+            </a>
+          ) : null}
           <ThemeToggle />
           <button className="icon-btn" type="button" onClick={logout} aria-label="Sair">
             <LogOut size={18} />
@@ -266,10 +277,10 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
         </div>
       </header>
 
-      <nav className="tabs" aria-label="Navegacao principal">
+      <nav className="tabs" aria-label="Navegação principal">
         <button className={tab === "calc" ? "active" : ""} onClick={() => setTab("calc")} type="button">
           <Calculator size={18} />
-          Precificacao
+          Precificação
         </button>
         <button className={tab === "stock" ? "active" : ""} onClick={() => setTab("stock")} type="button">
           <Package size={18} />
@@ -297,7 +308,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
             </section>
 
             <section className="panel">
-              <PanelTitle icon={<WalletCards size={18} />} step="2" title="Variaveis sobre o preco" />
+              <PanelTitle icon={<WalletCards size={18} />} step="2" title="Variáveis sobre o preço" />
               <div className="line-stack">
                 {variables.map((variable) => (
                   <div className="variable-row" key={variable.id}>
@@ -316,7 +327,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
                     <button
                       className="icon-btn subtle"
                       type="button"
-                      aria-label="Remover variavel"
+                      aria-label="Remover variável"
                       onClick={() => setVariables((current) => current.filter((item) => item.id !== variable.id))}
                     >
                       <Trash2 size={16} />
@@ -325,16 +336,16 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
                 ))}
               </div>
               <div className="panel-footer">
-                <button className="btn ghost" type="button" onClick={() => setVariables((current) => [...current, { id: uid(), label: "Nova variavel", pct: 0 }])}>
+                <button className="btn ghost" type="button" onClick={() => setVariables((current) => [...current, { id: uid(), label: "Nova variável", pct: 0 }])}>
                   <Plus size={17} />
-                  Adicionar variavel
+                  Adicionar variável
                 </button>
-                <span>Margem + variaveis: {pct(margin + math.variablePct)}</span>
+                <span>Margem + variáveis: {pct(margin + math.variablePct)}</span>
               </div>
             </section>
 
             <section className="panel">
-              <PanelTitle icon={<ClipboardList size={18} />} step="3" title="Custos diretos do servico" />
+              <PanelTitle icon={<ClipboardList size={18} />} step="3" title="Custos diretos do serviço" />
               <div className="cost-table">
                 {costs.map((cost) => {
                   const item = stock.find((stockItem) => stockItem.id === cost.stockItemId);
@@ -366,7 +377,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
                       ) : (
                         <input
                           value={cost.description}
-                          placeholder="Descricao"
+                          placeholder="Descrição"
                           onChange={(event) => updateCost(cost.id, { description: event.target.value })}
                         />
                       )}
@@ -477,14 +488,14 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
 
           <aside className="result-rail">
             {math.invalid ? (
-              <div className="alert danger">Margem + variaveis somam {pct(margin + math.variablePct)}. Reduza algum percentual para calcular.</div>
+              <div className="alert danger">Margem + variáveis somam {pct(margin + math.variablePct)}. Reduza algum percentual para calcular.</div>
             ) : null}
 
             <section className="result-card">
-              <span>Preco sugerido</span>
+              <span>Preço sugerido</span>
               <strong>{math.invalid ? "--" : currency(math.price)}</strong>
               <p>
-                Custo direto {currency(math.totalCost)} dividido por {pct(Math.max(math.denominator * 100, 0))} de espaco disponivel.
+                Custo direto {currency(math.totalCost)} dividido por {pct(Math.max(math.denominator * 100, 0))} de espaço disponível.
               </p>
               <div className="bar">
                 <i style={{ width: `${Math.min(math.costPct, 100)}%` }} />
@@ -497,7 +508,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
                   <dd>{currency(math.totalCost)}</dd>
                 </div>
                 <div>
-                  <dt>Variaveis</dt>
+                  <dt>Variáveis</dt>
                   <dd>
                     {currency(math.variableAmount)} · {pct(math.variablePct)}
                   </dd>
@@ -513,7 +524,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
 
             <section className="panel compact">
               <button className="target-toggle" type="button" onClick={() => setTargetOpen((value) => !value)}>
-                <span>Preco-alvo</span>
+                <span>Preço-alvo</span>
                 <Target size={18} />
               </button>
               {targetOpen ? (
@@ -528,7 +539,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
                   />
                   <dl className="breakdown">
                     <div>
-                      <dt>Disponivel para custos</dt>
+                      <dt>Disponível para custos</dt>
                       <dd>{currency(math.targetBudget)}</dd>
                     </div>
                     <div>
@@ -551,55 +562,59 @@ export function DashboardClient({ user, initialStock, supportWhatsapp }: Dashboa
             <PanelTitle icon={<Package size={18} />} title="Almoxarifado" />
             <div className="search-box">
               <Search size={17} />
-              <input value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} placeholder="Buscar por nome ou codigo" />
+              <input value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} placeholder="Buscar por nome ou código" />
             </div>
           </div>
           <div className="stock-grid">
-            {visibleStock.map((item) => {
-              const unitCost = stockUnitCost(item);
-              return (
-                <div className="stock-row" key={item.id}>
-                  <input value={item.sku || ""} placeholder="Codigo" onChange={(event) => updateStockDraft(item.id, { sku: event.target.value })} />
-                  <input value={item.name} placeholder="Descricao" onChange={(event) => updateStockDraft(item.id, { name: event.target.value })} />
-                  <select value={item.purchaseUnit} onChange={(event) => updateStockDraft(item.id, { purchaseUnit: event.target.value as Unit })}>
-                    {(Object.keys(unitMap) as Unit[]).map((unit) => (
-                      <option key={unit} value={unit}>
-                        {unitMap[unit].label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    value={item.packageQuantity}
-                    onChange={(event) => updateStockDraft(item.id, { packageQuantity: Number(event.target.value) })}
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.01}
-                    value={item.packagePrice}
-                    onChange={(event) => updateStockDraft(item.id, { packagePrice: Number(event.target.value) })}
-                  />
-                  <strong>
-                    {currency(unitCost)}/{stockBaseUnit(item)}
-                  </strong>
-                  <button className="icon-btn" type="button" onClick={() => saveStock(item)} aria-label="Salvar material">
-                    {savingStockId === item.id ? <span className="mini-loader" /> : <Save size={16} />}
-                  </button>
-                  <button className="icon-btn subtle" type="button" onClick={() => deleteStock(item)} aria-label="Excluir material">
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              );
-            })}
+            {canManageStock
+              ? visibleStock.map((item) => {
+                  const unitCost = stockUnitCost(item);
+                  return (
+                    <div className="stock-row" key={item.id}>
+                      <input value={item.sku || ""} placeholder="Código" onChange={(event) => updateStockDraft(item.id, { sku: event.target.value })} />
+                      <input value={item.name} placeholder="Descrição" onChange={(event) => updateStockDraft(item.id, { name: event.target.value })} />
+                      <select value={item.purchaseUnit} onChange={(event) => updateStockDraft(item.id, { purchaseUnit: event.target.value as Unit })}>
+                        {(Object.keys(unitMap) as Unit[]).map((unit) => (
+                          <option key={unit} value={unit}>
+                            {unitMap[unit].label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.01}
+                        value={item.packageQuantity}
+                        onChange={(event) => updateStockDraft(item.id, { packageQuantity: Number(event.target.value) })}
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.01}
+                        value={item.packagePrice}
+                        onChange={(event) => updateStockDraft(item.id, { packagePrice: Number(event.target.value) })}
+                      />
+                      <strong>
+                        {currency(unitCost)}/{stockBaseUnit(item)}
+                      </strong>
+                      <button className="icon-btn" type="button" onClick={() => saveStock(item)} aria-label="Salvar material">
+                        {savingStockId === item.id ? <span className="mini-loader" /> : <Save size={16} />}
+                      </button>
+                      <button className="icon-btn subtle" type="button" onClick={() => deleteStock(item)} aria-label="Excluir material">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  );
+                })
+              : null}
           </div>
-          {!visibleStock.length ? <div className="empty-state">Nenhum material encontrado.</div> : null}
+          {!canManageStock ? <div className="empty-state">Almoxarifado disponível para contas de clientes.</div> : null}
+          {canManageStock && !visibleStock.length ? <div className="empty-state">Nenhum material encontrado.</div> : null}
           <div className="panel-footer start">
             <button
               className="btn primary"
               type="button"
+              disabled={!canManageStock}
               onClick={() =>
                 setStock((current) => [
                   ...current,

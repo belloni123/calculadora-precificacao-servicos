@@ -33,7 +33,7 @@ export async function PUT(request: Request) {
   const parsed = schema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Configuracoes invalidas." }, { status: 400 });
+    return NextResponse.json({ error: "Configurações inválidas." }, { status: 400 });
   }
 
   const nextSettings = { ...parsed.data };

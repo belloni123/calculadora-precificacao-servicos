@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Link invalido ou senha muito curta." }, { status: 400 });
+    return NextResponse.json({ error: "Link inválido ou senha muito curta." }, { status: 400 });
   }
 
   const ip = getClientIp(request.headers);
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   });
 
   if (!reset || reset.usedAt || reset.expiresAt < new Date()) {
-    return NextResponse.json({ error: "Link expirado ou invalido." }, { status: 400 });
+    return NextResponse.json({ error: "Link expirado ou inválido." }, { status: 400 });
   }
 
   await db.$transaction([

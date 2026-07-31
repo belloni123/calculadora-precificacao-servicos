@@ -9,7 +9,7 @@ import { getSettings, publicSettings } from "@/lib/settings";
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  if (user.role === "ADMIN") redirect("/admin");
+  const isAdmin = user.role === "ADMIN";
 
   const settings = publicSettings(await getSettings());
 
@@ -29,27 +29,30 @@ export default async function DashboardPage() {
         <section className="panel blocked-panel animate-in">
           <h2>Acesso bloqueado</h2>
           <p>
-            O acesso desta conta esta bloqueado ou vencido. Quando a assinatura for renovada na Kiwify, o webhook reativa a conta automaticamente.
+            O acesso desta conta está bloqueado ou vencido. Quando a assinatura for renovada na Kiwify, o webhook reativará a conta automaticamente.
           </p>
         </section>
       </main>
     );
   }
 
-  if (!user.tenantId || !user.tenant) redirect("/login");
+  if (!isAdmin && (!user.tenantId || !user.tenant)) redirect("/login");
 
-  const stockItems = await db.stockItem.findMany({
-    where: { tenantId: user.tenantId },
-    orderBy: [{ name: "asc" }]
-  });
+  const stockItems = user.tenantId
+    ? await db.stockItem.findMany({
+        where: { tenantId: user.tenantId },
+        orderBy: [{ name: "asc" }]
+      })
+    : [];
 
   return (
     <DashboardClient
       user={{
         name: user.name,
         email: user.email,
-        tenantName: user.tenant.name,
-        accessEndsAt: user.tenant.accessEndsAt?.toISOString() || null
+        tenantName: user.tenant?.name || "Modo administrador",
+        accessEndsAt: user.tenant?.accessEndsAt?.toISOString() || null,
+        isAdmin
       }}
       initialStock={stockItems.map((item) => ({
         id: item.id,
@@ -60,6 +63,7 @@ export default async function DashboardPage() {
         packagePrice: item.packagePrice
       }))}
       supportWhatsapp={settings.supportWhatsapp}
+      canManageStock={Boolean(user.tenantId)}
     />
   );
 }

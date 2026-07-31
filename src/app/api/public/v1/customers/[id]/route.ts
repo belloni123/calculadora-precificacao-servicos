@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: Params) {
     include: { tenant: true }
   });
 
-  if (!user) return NextResponse.json({ error: "Cliente nao encontrado." }, { status: 404 });
+  if (!user) return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 });
 
   return NextResponse.json({
     customer: {
@@ -53,14 +53,14 @@ export async function PATCH(request: Request, { params }: Params) {
   const parsed = updateSchema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Dados invalidos." }, { status: 400 });
+    return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   }
 
   const user = await db.user.findFirst({
     where: { id, role: "USER" },
     include: { tenant: true }
   });
-  if (!user) return NextResponse.json({ error: "Cliente nao encontrado." }, { status: 404 });
+  if (!user) return NextResponse.json({ error: "Cliente não encontrado." }, { status: 404 });
 
   if (parsed.data.status && parsed.data.status !== "ACTIVE") {
     await db.$transaction([

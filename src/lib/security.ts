@@ -39,7 +39,7 @@ export function isStrongPassword(password: string) {
 }
 
 export const PASSWORD_POLICY_MESSAGE =
-  "A senha precisa ter pelo menos 12 caracteres, com letra maiuscula, minuscula, numero e simbolo.";
+  "A senha precisa ter pelo menos 12 caracteres, com letra maiúscula, minúscula, número e símbolo.";
 
 export function stableHash(input: string) {
   return crypto.createHash("sha256").update(input).digest("hex");
@@ -48,7 +48,7 @@ export function stableHash(input: string) {
 function encryptionKey() {
   const source = process.env.SETTINGS_ENCRYPTION_KEY || process.env.AUTH_SECRET || "";
   if (process.env.NODE_ENV === "production" && source.length < 32) {
-    throw new Error("SETTINGS_ENCRYPTION_KEY ou AUTH_SECRET precisa ter pelo menos 32 caracteres em producao.");
+    throw new Error("SETTINGS_ENCRYPTION_KEY ou AUTH_SECRET precisa ter pelo menos 32 caracteres em produção.");
   }
   return crypto.createHash("sha256").update(source || "local-settings-key").digest();
 }

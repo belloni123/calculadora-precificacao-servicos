@@ -14,7 +14,7 @@ const stockSchema = z.object({
 export async function GET() {
   const { user, response } = await requireActiveApiUser();
   if (response) return response;
-  if (!user?.tenantId) return NextResponse.json({ error: "Tenant nao encontrado." }, { status: 403 });
+  if (!user?.tenantId) return NextResponse.json({ error: "Conta não encontrada." }, { status: 403 });
 
   const items = await db.stockItem.findMany({
     where: { tenantId: user.tenantId },
@@ -27,13 +27,13 @@ export async function GET() {
 export async function POST(request: Request) {
   const { user, response } = await requireActiveApiUser();
   if (response) return response;
-  if (!user?.tenantId) return NextResponse.json({ error: "Tenant nao encontrado." }, { status: 403 });
+  if (!user?.tenantId) return NextResponse.json({ error: "Conta não encontrada." }, { status: 403 });
 
   const payload = await request.json().catch(() => null);
   const parsed = stockSchema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Dados do material invalidos." }, { status: 400 });
+    return NextResponse.json({ error: "Dados do material inválidos." }, { status: 400 });
   }
 
   const item = await db.stockItem.create({
