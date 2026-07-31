@@ -47,16 +47,36 @@ async function upsertSetting(key, value) {
   });
 }
 
+async function ensureAdminTenant(email, name) {
+  return prisma.tenant.upsert({
+    where: { email },
+    create: {
+      name,
+      email,
+      status: "ACTIVE",
+      accessStartsAt: new Date(),
+      accessEndsAt: null
+    },
+    update: {
+      name,
+      status: "ACTIVE",
+      accessEndsAt: null
+    }
+  });
+}
+
 async function main() {
   await Promise.all(Object.entries(defaults).map(([key, value]) => upsertSetting(key, value)));
 
   const adminEmail = process.env.ADMIN_EMAIL || "felipe@agenciab16.com.br";
   const adminPassword = process.env.ADMIN_PASSWORD || "ChangeMe@123456789";
   const adminHash = await bcrypt.hash(adminPassword, 12);
+  const adminTenant = await ensureAdminTenant(adminEmail.toLowerCase(), "Felipe Belloni");
 
   await prisma.user.upsert({
     where: { email: adminEmail.toLowerCase() },
     create: {
+      tenantId: adminTenant.id,
       email: adminEmail.toLowerCase(),
       name: "Felipe Belloni",
       passwordHash: adminHash,
@@ -64,6 +84,7 @@ async function main() {
       status: "ACTIVE"
     },
     update: {
+      tenantId: adminTenant.id,
       role: "ADMIN",
       status: "ACTIVE"
     }
@@ -75,9 +96,11 @@ async function main() {
 
   if (additionalAdminEmail && additionalAdminPassword) {
     const additionalAdminHash = await bcrypt.hash(additionalAdminPassword, 12);
+    const additionalAdminTenant = await ensureAdminTenant(additionalAdminEmail, additionalAdminName);
     await prisma.user.upsert({
       where: { email: additionalAdminEmail },
       create: {
+        tenantId: additionalAdminTenant.id,
         email: additionalAdminEmail,
         name: additionalAdminName,
         passwordHash: additionalAdminHash,
@@ -86,6 +109,7 @@ async function main() {
         mustChangePassword: false
       },
       update: {
+        tenantId: additionalAdminTenant.id,
         name: additionalAdminName,
         passwordHash: additionalAdminHash,
         role: "ADMIN",
