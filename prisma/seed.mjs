@@ -69,6 +69,32 @@ async function main() {
     }
   });
 
+  const additionalAdminEmail = process.env.ADDITIONAL_ADMIN_EMAIL?.trim().toLowerCase();
+  const additionalAdminPassword = process.env.ADDITIONAL_ADMIN_PASSWORD;
+  const additionalAdminName = process.env.ADDITIONAL_ADMIN_NAME?.trim() || "Administrador";
+
+  if (additionalAdminEmail && additionalAdminPassword) {
+    const additionalAdminHash = await bcrypt.hash(additionalAdminPassword, 12);
+    await prisma.user.upsert({
+      where: { email: additionalAdminEmail },
+      create: {
+        email: additionalAdminEmail,
+        name: additionalAdminName,
+        passwordHash: additionalAdminHash,
+        role: "ADMIN",
+        status: "ACTIVE",
+        mustChangePassword: false
+      },
+      update: {
+        name: additionalAdminName,
+        passwordHash: additionalAdminHash,
+        role: "ADMIN",
+        status: "ACTIVE",
+        mustChangePassword: false
+      }
+    });
+  }
+
   if (process.env.CREATE_DEMO_USER === "true") {
     const demoTenant = await prisma.tenant.upsert({
       where: { email: "cliente@exemplo.com" },

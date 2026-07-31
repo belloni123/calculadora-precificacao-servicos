@@ -5,7 +5,7 @@ type BrandLogoProps = {
 
 export function BrandLogo({ compact = false, className = "" }: BrandLogoProps) {
   return (
-    <div className={`brand-logo ${compact ? "compact" : ""} ${className}`.trim()}>
+    <div className={`brand-logo ${compact ? "compact" : ""} ${className}`.trim()} aria-label="CPS">
       <span className="brand-logo-icon" aria-hidden="true">
         <svg viewBox="0 0 48 48" fill="none" focusable="false">
           <rect x="5" y="5" width="38" height="38" rx="8" className="brand-calc-body" />
@@ -19,8 +19,7 @@ export function BrandLogo({ compact = false, className = "" }: BrandLogoProps) {
         </svg>
       </span>
       <span className="brand-logo-text">
-        <strong>B16 Calc</strong>
-        <em>{compact ? "Precificação" : "Precificação de serviços"}</em>
+        <strong>CPS</strong>
       </span>
     </div>
   );

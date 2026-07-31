@@ -1,19 +1,26 @@
 "use client";
 
 import {
+  AlertCircle,
   Calculator,
+  CheckCircle2,
   ClipboardList,
+  FileSpreadsheet,
   LogOut,
   Package,
   Plus,
+  RotateCcw,
   Save,
   Search,
+  Sparkles,
   Target,
   Trash2,
+  Upload,
   UserCog,
-  WalletCards
+  WalletCards,
+  X
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { SupportButton } from "@/components/SupportButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -57,6 +64,12 @@ type CostLine = {
   quantityUsed?: number;
 };
 
+type ImportField = "sku" | "name" | "unit" | "quantity" | "price";
+
+type ImportMapping = Record<ImportField, string>;
+
+type SpreadsheetCell = string | number | boolean | Date | null;
+
 type DashboardClientProps = {
   user: {
     name: string;
@@ -93,6 +106,86 @@ const categories: { value: CostCategory; label: string }[] = [
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+const blankVariables = (): VariableLine[] => [
+  { id: uid(), label: "Impostos", pct: 0 },
+  { id: uid(), label: "Taxas de pagamento", pct: 0 },
+  { id: uid(), label: "Comissão de vendas", pct: 0 }
+];
+
+const blankCosts = (): CostLine[] => [
+  {
+    id: uid(),
+    category: "mao_obra_propria",
+    description: "Gestão e execução",
+    mode: "horas",
+    hours: 0,
+    hourlyRate: 0,
+    value: 0
+  },
+  {
+    id: uid(),
+    category: "mao_obra_terceirizada",
+    description: "Auxiliar ou freelancer",
+    mode: "valor",
+    hours: 0,
+    hourlyRate: 0,
+    value: 0
+  },
+  {
+    id: uid(),
+    category: "ferramenta",
+    description: "Softwares e assinaturas",
+    mode: "valor",
+    hours: 0,
+    hourlyRate: 0,
+    value: 0
+  }
+];
+
+const exampleVariables = (): VariableLine[] => [
+  { id: uid(), label: "Impostos (exemplo)", pct: 8 },
+  { id: uid(), label: "Taxa de pagamento (exemplo)", pct: 3.5 },
+  { id: uid(), label: "Comissão de vendas", pct: 0 }
+];
+
+const exampleCosts = (): CostLine[] => [
+  {
+    id: uid(),
+    category: "mao_obra_propria",
+    description: "Gestão e execução",
+    mode: "horas",
+    hours: 20,
+    hourlyRate: 80,
+    value: 0
+  },
+  {
+    id: uid(),
+    category: "mao_obra_terceirizada",
+    description: "Auxiliar ou freelancer",
+    mode: "valor",
+    hours: 0,
+    hourlyRate: 0,
+    value: 600
+  },
+  {
+    id: uid(),
+    category: "ferramenta",
+    description: "Softwares e assinaturas",
+    mode: "valor",
+    hours: 0,
+    hourlyRate: 0,
+    value: 150
+  }
+];
+
+const emptyImportMapping = (): ImportMapping => ({
+  sku: "",
+  name: "",
+  unit: "",
+  quantity: "",
+  price: ""
+});
+
 const currency = (value: number) =>
   (Number.isFinite(value) ? value : 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -118,48 +211,85 @@ function costLineValue(line: CostLine, stock: StockItem[]) {
   return line.mode === "horas" ? Number(line.hours || 0) * Number(line.hourlyRate || 0) : Number(line.value || 0);
 }
 
+function normalizeHeader(value: SpreadsheetCell) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function suggestImportMapping(headers: SpreadsheetCell[]): ImportMapping {
+  const aliases: Record<ImportField, string[]> = {
+    sku: ["sku", "codigo", "cod", "referencia"],
+    name: ["nome", "produto", "descricao", "material", "item"],
+    unit: ["unidade", "unidade de compra", "medida", "unit"],
+    quantity: ["quantidade", "qtd", "quantidade pacote", "conteudo", "embalagem"],
+    price: ["preco", "preco de compra", "valor", "valor pago", "custo", "preco pacote"]
+  };
+  const normalized = headers.map(normalizeHeader);
+  const mapping = emptyImportMapping();
+
+  (Object.keys(aliases) as ImportField[]).forEach((field) => {
+    const exact = normalized.findIndex((header) => aliases[field].includes(header));
+    const partial = normalized.findIndex((header) => aliases[field].some((alias) => header.includes(alias)));
+    const index = exact >= 0 ? exact : partial;
+    if (index >= 0) mapping[field] = String(index);
+  });
+
+  return mapping;
+}
+
+function parseSpreadsheetNumber(value: SpreadsheetCell) {
+  if (typeof value === "number") return value;
+  const text = String(value ?? "")
+    .trim()
+    .replace(/\s/g, "")
+    .replace(/^R\$/i, "");
+  if (!text) return Number.NaN;
+
+  const lastComma = text.lastIndexOf(",");
+  const lastDot = text.lastIndexOf(".");
+  const normalized =
+    lastComma > lastDot ? text.replace(/\./g, "").replace(",", ".") : lastDot > lastComma ? text.replace(/,/g, "") : text;
+  return Number(normalized);
+}
+
+function parseSpreadsheetUnit(value: SpreadsheetCell): Unit | null {
+  const unit = normalizeHeader(value);
+  const aliases: Record<Unit, string[]> = {
+    L: ["l", "litro", "litros"],
+    ml: ["ml", "mililitro", "mililitros"],
+    kg: ["kg", "quilo", "quilos", "quilograma", "quilogramas"],
+    g: ["g", "grama", "gramas"],
+    m: ["m", "metro", "metros"],
+    cm: ["cm", "centimetro", "centimetros"],
+    un: ["un", "und", "unidade", "unidades", "unitario"]
+  };
+
+  return (Object.keys(aliases) as Unit[]).find((candidate) => aliases[candidate].includes(unit)) || null;
+}
+
 export function DashboardClient({ user, initialStock, supportWhatsapp, canManageStock = true }: DashboardClientProps) {
   const [tab, setTab] = useState<"calc" | "stock">("calc");
-  const [margin, setMargin] = useState(30);
+  const [margin, setMargin] = useState(0);
   const [targetOpen, setTargetOpen] = useState(false);
   const [targetPrice, setTargetPrice] = useState(0);
+  const [exampleActive, setExampleActive] = useState(false);
   const [stock, setStock] = useState<StockItem[]>(initialStock);
   const [stockSearch, setStockSearch] = useState("");
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
-  const [variables, setVariables] = useState<VariableLine[]>([
-    { id: uid(), label: "Impostos (Simples/ISS)", pct: 8 },
-    { id: uid(), label: "Taxa de gateway/cartão", pct: 3.5 },
-    { id: uid(), label: "Comissão de vendas", pct: 0 }
-  ]);
-  const [costs, setCosts] = useState<CostLine[]>([
-    {
-      id: uid(),
-      category: "mao_obra_propria",
-      description: "Gestão e execução",
-      mode: "horas",
-      hours: 20,
-      hourlyRate: 80,
-      value: 1600
-    },
-    {
-      id: uid(),
-      category: "mao_obra_terceirizada",
-      description: "Auxiliar ou freelancer",
-      mode: "valor",
-      hours: 0,
-      hourlyRate: 0,
-      value: 600
-    },
-    {
-      id: uid(),
-      category: "ferramenta",
-      description: "Softwares e assinaturas",
-      mode: "valor",
-      hours: 0,
-      hourlyRate: 0,
-      value: 150
-    }
-  ]);
+  const [variables, setVariables] = useState<VariableLine[]>(blankVariables);
+  const [costs, setCosts] = useState<CostLine[]>(blankCosts);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFileName, setImportFileName] = useState("");
+  const [importHeaders, setImportHeaders] = useState<SpreadsheetCell[]>([]);
+  const [importRows, setImportRows] = useState<SpreadsheetCell[][]>([]);
+  const [importMapping, setImportMapping] = useState<ImportMapping>(emptyImportMapping);
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState<{ text: string; tone: "success" | "danger" } | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const math = useMemo(() => {
     const variablePct = variables.reduce((sum, variable) => sum + Number(variable.pct || 0), 0);
@@ -188,6 +318,47 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
       realMargin
     };
   }, [costs, margin, stock, targetPrice, variables]);
+  const hasPricingData = math.totalCost > 0;
+
+  const importPreview = useMemo(() => {
+    const existingSkus = new Set(stock.map((item) => item.sku?.trim().toLowerCase()).filter(Boolean));
+    const fileSkus = new Set<string>();
+
+    return importRows.map((row, index) => {
+      const cell = (field: ImportField) => (importMapping[field] === "" ? null : row[Number(importMapping[field])] ?? null);
+      const name = String(cell("name") ?? "").trim();
+      const unit = parseSpreadsheetUnit(cell("unit"));
+      const quantity = parseSpreadsheetNumber(cell("quantity"));
+      const price = parseSpreadsheetNumber(cell("price"));
+      const sku = String(cell("sku") ?? "").trim();
+      const errors: string[] = [];
+
+      if (!name) errors.push("nome");
+      if (!unit) errors.push("unidade");
+      if (!Number.isFinite(quantity) || quantity <= 0) errors.push("quantidade");
+      if (!Number.isFinite(price) || price < 0) errors.push("preço");
+      if (sku) {
+        const normalizedSku = sku.toLowerCase();
+        if (existingSkus.has(normalizedSku)) errors.push("código já cadastrado");
+        if (fileSkus.has(normalizedSku)) errors.push("código repetido");
+        fileSkus.add(normalizedSku);
+      }
+
+      return {
+        rowNumber: index + 2,
+        sku,
+        name,
+        purchaseUnit: unit,
+        packageQuantity: quantity,
+        packagePrice: price,
+        errors
+      };
+    });
+  }, [importMapping, importRows, stock]);
+  const validImportItems = importPreview.filter(
+    (item): item is typeof item & { purchaseUnit: Unit } => item.errors.length === 0 && Boolean(item.purchaseUnit)
+  );
+  const invalidImportCount = importPreview.length - validImportItems.length;
 
   const visibleStock = stock.filter((item) => {
     const term = stockSearch.trim().toLowerCase();
@@ -196,10 +367,12 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
   });
 
   function updateVariable(id: string, patch: Partial<VariableLine>) {
+    setExampleActive(false);
     setVariables((current) => current.map((variable) => (variable.id === id ? { ...variable, ...patch } : variable)));
   }
 
   function updateCost(id: string, patch: Partial<CostLine>) {
+    setExampleActive(false);
     setCosts((current) =>
       current.map((cost) => {
         if (cost.id !== id) return cost;
@@ -211,6 +384,113 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
         return next;
       })
     );
+  }
+
+  function resetCalculator() {
+    setMargin(0);
+    setVariables(blankVariables());
+    setCosts(blankCosts());
+    setTargetPrice(0);
+    setTargetOpen(false);
+    setExampleActive(false);
+  }
+
+  function loadExample() {
+    setMargin(30);
+    setVariables(exampleVariables());
+    setCosts(exampleCosts());
+    setTargetPrice(0);
+    setTargetOpen(false);
+    setExampleActive(true);
+  }
+
+  function resetImporter() {
+    setImportFileName("");
+    setImportHeaders([]);
+    setImportRows([]);
+    setImportMapping(emptyImportMapping());
+    setImportMessage(null);
+    if (importInputRef.current) importInputRef.current.value = "";
+  }
+
+  async function readSpreadsheet(file: File) {
+    resetImporter();
+    setImportOpen(true);
+
+    if (file.size > 5 * 1024 * 1024) {
+      setImportMessage({ text: "O arquivo deve ter no máximo 5 MB.", tone: "danger" });
+      return;
+    }
+
+    try {
+      let rows: SpreadsheetCell[][];
+      const extension = file.name.split(".").pop()?.toLowerCase();
+
+      if (extension === "csv") {
+        const { default: Papa } = await import("papaparse");
+        const parsed = Papa.parse<SpreadsheetCell[]>(await file.text(), { skipEmptyLines: "greedy" });
+        if (parsed.errors.length) throw new Error(parsed.errors[0]?.message || "CSV inválido");
+        rows = parsed.data;
+      } else if (extension === "xlsx") {
+        const { default: readXlsxFile } = await import("read-excel-file/browser");
+        rows = (await readXlsxFile(file)) as unknown as SpreadsheetCell[][];
+      } else {
+        throw new Error("Formato não suportado");
+      }
+
+      const populatedRows = rows.filter((row) => row.some((cell) => String(cell ?? "").trim()));
+      if (populatedRows.length < 2) throw new Error("A planilha precisa ter cabeçalho e pelo menos um produto");
+      if (populatedRows.length > 501) throw new Error("Importe no máximo 500 produtos por arquivo");
+
+      const headers = populatedRows[0].map((header, index) => String(header ?? "").trim() || `Coluna ${index + 1}`);
+      setImportFileName(file.name);
+      setImportHeaders(headers);
+      setImportRows(populatedRows.slice(1));
+      setImportMapping(suggestImportMapping(headers));
+    } catch (error) {
+      setImportMessage({
+        text: error instanceof Error ? error.message : "Não foi possível ler a planilha.",
+        tone: "danger"
+      });
+    }
+  }
+
+  async function importStockItems() {
+    if (!validImportItems.length || importing) return;
+    setImporting(true);
+    setImportMessage(null);
+
+    const response = await fetch("/api/stock/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: validImportItems.map((item) => ({
+          sku: item.sku,
+          name: item.name,
+          purchaseUnit: item.purchaseUnit,
+          packageQuantity: item.packageQuantity,
+          packagePrice: item.packagePrice
+        }))
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    setImporting(false);
+
+    if (!response.ok || !Array.isArray(data.items)) {
+      setImportMessage({ text: data.error || "Não foi possível importar os produtos.", tone: "danger" });
+      return;
+    }
+
+    setStock((current) => [...current.filter((item) => !item.id.startsWith("tmp-")), ...data.items]);
+    setImportMessage({
+      text: `${data.items.length} ${data.items.length === 1 ? "produto importado" : "produtos importados"} com sucesso.`,
+      tone: "success"
+    });
+    setImportFileName("");
+    setImportHeaders([]);
+    setImportRows([]);
+    setImportMapping(emptyImportMapping());
+    if (importInputRef.current) importInputRef.current.value = "";
   }
 
   function updateStockDraft(id: string, patch: Partial<StockItem>) {
@@ -290,8 +570,26 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
       </nav>
 
       {tab === "calc" ? (
-        <section className="workspace-grid animate-in">
-          <div className="stack">
+        <div className="calculator-view animate-in">
+          <div className="calculator-toolbar">
+            <div>
+              <strong>{exampleActive ? "Exemplo demonstrativo ativo" : "Novo cálculo"}</strong>
+              <span>{exampleActive ? "Substitua todos os valores pelos dados do seu negócio." : "Os campos começam zerados para não influenciar sua precificação."}</span>
+            </div>
+            <div className="calculator-toolbar-actions">
+              <button className="btn ghost" type="button" onClick={loadExample}>
+                <Sparkles size={17} />
+                Carregar exemplo
+              </button>
+              <button className="btn ghost" type="button" onClick={resetCalculator}>
+                <RotateCcw size={17} />
+                Limpar cálculo
+              </button>
+            </div>
+          </div>
+
+          <section className="workspace-grid">
+            <div className="stack">
             <section className="panel">
               <PanelTitle icon={<Target size={18} />} step="1" title="Margem de lucro desejada" />
               <div className="range-row">
@@ -301,7 +599,10 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                   max={80}
                   step={1}
                   value={margin}
-                  onChange={(event) => setMargin(Number(event.target.value))}
+                  onChange={(event) => {
+                    setExampleActive(false);
+                    setMargin(Number(event.target.value));
+                  }}
                 />
                 <strong>{pct(margin)}</strong>
               </div>
@@ -328,7 +629,10 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                       className="icon-btn subtle"
                       type="button"
                       aria-label="Remover variável"
-                      onClick={() => setVariables((current) => current.filter((item) => item.id !== variable.id))}
+                      onClick={() => {
+                        setExampleActive(false);
+                        setVariables((current) => current.filter((item) => item.id !== variable.id));
+                      }}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -336,7 +640,14 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                 ))}
               </div>
               <div className="panel-footer">
-                <button className="btn ghost" type="button" onClick={() => setVariables((current) => [...current, { id: uid(), label: "Nova variável", pct: 0 }])}>
+                <button
+                  className="btn ghost"
+                  type="button"
+                  onClick={() => {
+                    setExampleActive(false);
+                    setVariables((current) => [...current, { id: uid(), label: "Nova variável", pct: 0 }]);
+                  }}
+                >
                   <Plus size={17} />
                   Adicionar variável
                 </button>
@@ -433,7 +744,10 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                         className="icon-btn subtle"
                         type="button"
                         aria-label="Remover custo"
-                        onClick={() => setCosts((current) => current.filter((itemCost) => itemCost.id !== cost.id))}
+                        onClick={() => {
+                          setExampleActive(false);
+                          setCosts((current) => current.filter((itemCost) => itemCost.id !== cost.id));
+                        }}
                       >
                         <Trash2 size={16} />
                       </button>
@@ -445,12 +759,13 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                 <button
                   className="btn ghost"
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    setExampleActive(false);
                     setCosts((current) => [
                       ...current,
                       { id: uid(), category: "outro", description: "", mode: "valor", hours: 0, hourlyRate: 0, value: 0 }
-                    ])
-                  }
+                    ]);
+                  }}
                 >
                   <Plus size={17} />
                   Adicionar custo
@@ -459,6 +774,7 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                   className="btn ghost accent"
                   type="button"
                   onClick={() => {
+                    setExampleActive(false);
                     if (!stock.length) {
                       setTab("stock");
                       return;
@@ -484,42 +800,48 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                 </button>
               </div>
             </section>
-          </div>
+            </div>
 
-          <aside className="result-rail">
+            <aside className="result-rail">
             {math.invalid ? (
               <div className="alert danger">Margem + variáveis somam {pct(margin + math.variablePct)}. Reduza algum percentual para calcular.</div>
             ) : null}
 
             <section className="result-card">
               <span>Preço sugerido</span>
-              <strong>{math.invalid ? "--" : currency(math.price)}</strong>
+              <strong>{math.invalid || !hasPricingData ? "--" : currency(math.price)}</strong>
               <p>
-                Custo direto {currency(math.totalCost)} dividido por {pct(Math.max(math.denominator * 100, 0))} de espaço disponível.
+                {hasPricingData
+                  ? `Custo direto ${currency(math.totalCost)} dividido por ${pct(Math.max(math.denominator * 100, 0))} de espaço disponível.`
+                  : "Preencha os custos do serviço para ver uma sugestão de preço."}
               </p>
-              <div className="bar">
-                <i style={{ width: `${Math.min(math.costPct, 100)}%` }} />
-                <b style={{ width: `${Math.min(math.variablePct, 100)}%` }} />
-                <em style={{ width: `${Math.min(margin, 100)}%` }} />
-              </div>
-              <dl className="breakdown">
-                <div>
-                  <dt>Custos</dt>
-                  <dd>{currency(math.totalCost)}</dd>
-                </div>
-                <div>
-                  <dt>Variáveis</dt>
-                  <dd>
-                    {currency(math.variableAmount)} · {pct(math.variablePct)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Lucro</dt>
-                  <dd>
-                    {currency(math.profit)} · {pct(margin)}
-                  </dd>
-                </div>
-              </dl>
+              {hasPricingData ? (
+                <>
+                  <div className="bar">
+                    <i style={{ width: `${Math.min(math.costPct, 100)}%` }} />
+                    <b style={{ width: `${Math.min(math.variablePct, 100)}%` }} />
+                    <em style={{ width: `${Math.min(margin, 100)}%` }} />
+                  </div>
+                  <dl className="breakdown">
+                    <div>
+                      <dt>Custos</dt>
+                      <dd>{currency(math.totalCost)}</dd>
+                    </div>
+                    <div>
+                      <dt>Variáveis</dt>
+                      <dd>
+                        {currency(math.variableAmount)} · {pct(math.variablePct)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Lucro</dt>
+                      <dd>
+                        {currency(math.profit)} · {pct(margin)}
+                      </dd>
+                    </div>
+                  </dl>
+                </>
+              ) : null}
             </section>
 
             <section className="panel compact">
@@ -554,17 +876,157 @@ export function DashboardClient({ user, initialStock, supportWhatsapp, canManage
                 </div>
               ) : null}
             </section>
-          </aside>
-        </section>
+            </aside>
+          </section>
+        </div>
       ) : (
         <section className="panel animate-in">
           <div className="stock-headline">
             <PanelTitle icon={<Package size={18} />} title="Almoxarifado" />
-            <div className="search-box">
-              <Search size={17} />
-              <input value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} placeholder="Buscar por nome ou código" />
+            <div className="stock-headline-actions">
+              <div className="search-box">
+                <Search size={17} />
+                <input value={stockSearch} onChange={(event) => setStockSearch(event.target.value)} placeholder="Buscar por nome ou código" />
+              </div>
+              <button className="btn ghost" type="button" disabled={!canManageStock} onClick={() => setImportOpen((current) => !current)}>
+                <FileSpreadsheet size={17} />
+                Importar planilha
+              </button>
             </div>
           </div>
+
+          {importOpen ? (
+            <section className="stock-importer" aria-label="Importação de planilha">
+              <div className="stock-importer-header">
+                <div>
+                  <strong>Importar produtos em lote</strong>
+                  <span>Use um arquivo XLSX ou CSV de até 5 MB e 500 produtos.</span>
+                </div>
+                <button
+                  className="icon-btn subtle"
+                  type="button"
+                  aria-label="Fechar importação"
+                  onClick={() => {
+                    setImportOpen(false);
+                    resetImporter();
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="import-upload">
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".xlsx,.csv"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) void readSpreadsheet(file);
+                  }}
+                />
+                <button className="btn primary" type="button" onClick={() => importInputRef.current?.click()}>
+                  <Upload size={17} />
+                  Selecionar planilha
+                </button>
+                <span>{importFileName || "Nenhum arquivo selecionado"}</span>
+              </div>
+
+              {importMessage ? (
+                <div className={`form-message ${importMessage.tone}`}>
+                  {importMessage.tone === "success" ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+                  {importMessage.text}
+                </div>
+              ) : null}
+
+              {importHeaders.length ? (
+                <>
+                  <div className="import-mapping">
+                    {(
+                      [
+                        ["sku", "Código / SKU", false],
+                        ["name", "Nome do produto", true],
+                        ["unit", "Unidade de compra", true],
+                        ["quantity", "Quantidade na embalagem", true],
+                        ["price", "Preço da embalagem", true]
+                      ] as [ImportField, string, boolean][]
+                    ).map(([field, label, required]) => (
+                      <label key={field}>
+                        <span>
+                          {label}
+                          {required ? " *" : ""}
+                        </span>
+                        <select
+                          value={importMapping[field]}
+                          onChange={(event) =>
+                            setImportMapping((current) => ({ ...current, [field]: event.target.value }))
+                          }
+                        >
+                          <option value="">{field === "sku" ? "Não importar" : "Selecione uma coluna"}</option>
+                          {importHeaders.map((header, index) => (
+                            <option key={`${String(header)}-${index}`} value={index}>
+                              {String(header)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+
+                  <div className="import-summary">
+                    <span className="status-pill active">{validImportItems.length} válidos</span>
+                    {invalidImportCount ? <span className="status-pill blocked">{invalidImportCount} com erro</span> : null}
+                    <span>Confira a associação das colunas antes de importar.</span>
+                  </div>
+
+                  <div className="import-preview">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Linha</th>
+                          <th>Código</th>
+                          <th>Produto</th>
+                          <th>Unidade</th>
+                          <th>Quantidade</th>
+                          <th>Preço</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {importPreview.slice(0, 8).map((item) => (
+                          <tr key={item.rowNumber}>
+                            <td>{item.rowNumber}</td>
+                            <td>{item.sku || "—"}</td>
+                            <td>{item.name || "—"}</td>
+                            <td>{item.purchaseUnit || "—"}</td>
+                            <td>{Number.isFinite(item.packageQuantity) ? item.packageQuantity : "—"}</td>
+                            <td>{Number.isFinite(item.packagePrice) ? currency(item.packagePrice) : "—"}</td>
+                            <td className={item.errors.length ? "negative" : "positive"}>
+                              {item.errors.length ? `Revisar ${item.errors.join(", ")}` : "Pronto"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="panel-footer start">
+                    <button
+                      className="btn primary"
+                      type="button"
+                      disabled={!validImportItems.length || importing}
+                      onClick={importStockItems}
+                    >
+                      {importing ? <span className="mini-loader" /> : <Upload size={17} />}
+                      Importar {validImportItems.length || ""} produtos
+                    </button>
+                    {invalidImportCount ? <span>Linhas com erro serão ignoradas.</span> : null}
+                  </div>
+                </>
+              ) : null}
+            </section>
+          ) : null}
+
           <div className="stock-grid">
             {canManageStock
               ? visibleStock.map((item) => {
