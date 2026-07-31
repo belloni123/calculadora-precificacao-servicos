@@ -2,10 +2,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdminApiUser } from "@/lib/api";
 import { getSettings, updateSettings } from "@/lib/settings";
+import { isValidYoutubeUrl } from "@/lib/youtube";
 
 const schema = z.object({
   "app.domain": z.string().min(1).optional(),
   "support.whatsapp": z.string().optional(),
+  "tutorial.youtubeUrl": z
+    .string()
+    .refine(isValidYoutubeUrl, "Informe um link válido do YouTube.")
+    .optional(),
   "kiwify.webhookToken": z.string().optional(),
   "smtp.host": z.string().optional(),
   "smtp.port": z.coerce.number().int().positive().optional(),
@@ -33,7 +38,10 @@ export async function PUT(request: Request) {
   const parsed = schema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Configurações inválidas." }, { status: 400 });
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Configurações inválidas." },
+      { status: 400 }
+    );
   }
 
   const nextSettings = { ...parsed.data };

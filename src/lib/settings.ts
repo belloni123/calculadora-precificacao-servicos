@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = {
   "app.name": "Calculadora de Precificação de Serviços",
   "app.domain": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   "support.whatsapp": "",
+  "tutorial.youtubeUrl": "https://www.youtube.com/watch?v=ofuPr0mkmNA",
   "kiwify.webhookToken": "",
   "smtp.host": process.env.SMTP_HOST || "smtp.gmail.com",
   "smtp.port": Number(process.env.SMTP_PORT || 465),
@@ -89,6 +90,7 @@ export function publicSettings(settings: SettingsMap) {
   return {
     appName: String(settings["app.name"]),
     appDomain: String(settings["app.domain"]),
-    supportWhatsapp: String(settings["support.whatsapp"])
+    supportWhatsapp: String(settings["support.whatsapp"]),
+    tutorialUrl: String(settings["tutorial.youtubeUrl"])
   };
 }

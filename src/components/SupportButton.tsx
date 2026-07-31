@@ -17,6 +17,7 @@ export function SupportButton({ phone }: SupportButtonProps) {
       target="_blank"
       rel="noreferrer"
       aria-label="Suporte via WhatsApp"
+      title="Falar com o suporte pelo WhatsApp"
     >
       <FaWhatsapp size={24} />
     </a>

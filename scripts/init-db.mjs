@@ -19,6 +19,12 @@ async function main() {
   for (const statement of splitStatements(sql)) {
     await prisma.$executeRawUnsafe(statement);
   }
+
+  const userColumns = await prisma.$queryRawUnsafe('PRAGMA table_info("User")');
+  if (!userColumns.some((column) => column.name === "tutorialPromptSeenAt")) {
+    await prisma.$executeRawUnsafe('ALTER TABLE "User" ADD COLUMN "tutorialPromptSeenAt" DATETIME');
+  }
+  await prisma.$executeRawUnsafe('CREATE INDEX IF NOT EXISTS "User_lastLoginAt_idx" ON "User"("lastLoginAt")');
 }
 
 main()

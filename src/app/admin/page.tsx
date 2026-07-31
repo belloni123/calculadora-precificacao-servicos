@@ -1,12 +1,13 @@
 import { AdminClient } from "@/components/AdminClient";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { getAdminStats } from "@/lib/admin-stats";
 import { getSettings } from "@/lib/settings";
 
 const USERS_PAGE_SIZE = 100;
 
 export default async function AdminPage() {
-  await requireAdmin();
+  const currentUser = await requireAdmin();
 
   const [users, settings, stats, apiKeys] = await Promise.all([
     db.user.findMany({
@@ -15,26 +16,16 @@ export default async function AdminPage() {
       take: USERS_PAGE_SIZE
     }),
     getSettings(),
-    Promise.all([
-      db.user.count({ where: { role: "USER" } }),
-      db.tenant.count({ where: { status: "ACTIVE" } }),
-      db.tenant.count({ where: { status: { in: ["BLOCKED", "EXPIRED"] } } }),
-      db.webhookEvent.count(),
-      db.user.count()
-    ]),
+    getAdminStats(),
     db.integrationApiKey.findMany({ orderBy: { createdAt: "desc" } })
   ]);
 
   return (
     <AdminClient
       initialSettings={{ ...settings, "smtp.pass": "" }}
-      initialStats={{
-        users: stats[0],
-        activeTenants: stats[1],
-        blockedTenants: stats[2],
-        events: stats[3]
-      }}
-      initialUsersTotal={stats[4]}
+      currentUserId={currentUser.id}
+      initialStats={stats}
+      initialUsersTotal={stats.totalUsers}
       initialUsers={users.map((user) => ({
         id: user.id,
         name: user.name,

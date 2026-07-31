@@ -1232,6 +1232,10 @@ input[type="range"] {
   margin-bottom: 20px;
 }
 
+.admin-stats-grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
 .stat-card {
   display: flex;
   align-items: center;
@@ -1289,6 +1293,10 @@ input[type="range"] {
   grid-column: 1 / -1;
 }
 
+.settings-wide-field {
+  grid-column: 1 / -1;
+}
+
 .check-row {
   min-height: 42px;
   display: flex;
@@ -1316,9 +1324,9 @@ input[type="range"] {
 
 .admin-users-toolbar {
   display: grid;
-  grid-template-columns: minmax(280px, 460px) auto auto;
+  grid-template-columns: minmax(260px, 1.4fr) repeat(3, minmax(145px, 0.65fr)) auto auto;
   gap: 10px;
-  align-items: center;
+  align-items: end;
   margin-bottom: 14px;
 }
 
@@ -1337,6 +1345,58 @@ input[type="range"] {
   white-space: nowrap;
 }
 
+.filter-field {
+  display: grid;
+  gap: 5px;
+}
+
+.filter-field span,
+.admin-user-date span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.filter-field select {
+  height: 42px;
+}
+
+.clear-filters {
+  white-space: nowrap;
+}
+
+.admin-selection-bar {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.bulk-actions {
+  display: grid;
+  grid-template-columns: auto auto minmax(180px, 1fr) minmax(180px, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--gold) 42%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--gold) 8%, var(--surface));
+  margin-bottom: 14px;
+  padding: 12px;
+}
+
+.danger-button {
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .admin-users {
   display: grid;
   gap: 10px;
@@ -1344,11 +1404,41 @@ input[type="range"] {
 
 .admin-user-row {
   display: grid;
-  grid-template-columns: 90px minmax(140px, 1fr) minmax(190px, 1.2fr) 110px 130px 120px 150px 140px 130px 38px;
+  grid-template-columns: 28px 82px minmax(125px, 1fr) minmax(165px, 1.15fr) 100px 120px 110px 135px 130px 120px 38px 38px;
   gap: 10px;
   align-items: center;
   border-bottom: 1px solid var(--border);
   padding: 4px 0 14px;
+}
+
+.admin-user-row.selected {
+  border-color: color-mix(in srgb, var(--gold) 60%, var(--border));
+  background: color-mix(in srgb, var(--gold) 6%, transparent);
+}
+
+.row-selector {
+  display: grid;
+  place-items: center;
+}
+
+.row-selector input {
+  width: 18px;
+  height: 18px;
+}
+
+.admin-user-date {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-user-date input {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.danger-icon {
+  color: var(--danger);
 }
 
 .user-role {
@@ -1392,6 +1482,210 @@ input[type="range"] {
 .webhook-panel {
   display: grid;
   gap: 16px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(17, 17, 17, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.modal-shell {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(780px, calc(100vh - 48px));
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-strong);
+  padding: 26px;
+  animation: rise 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-shell.wide {
+  width: min(940px, 100%);
+}
+
+.modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+}
+
+.modal-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-right: 48px;
+}
+
+.modal-heading > svg {
+  flex: 0 0 auto;
+  color: var(--gold);
+}
+
+.modal-heading h2,
+.tutorial-prompt h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.modal-heading p,
+.tutorial-prompt p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.tutorial-frame {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #111111;
+  margin-top: 20px;
+}
+
+.tutorial-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.tutorial-prompt {
+  display: grid;
+  gap: 18px;
+  text-align: center;
+}
+
+.tutorial-prompt-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--gold) 18%, var(--surface));
+  color: var(--gold);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.guide-toolbar {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.guide-categories {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.guide-categories button {
+  min-height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--muted);
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.guide-categories button.active {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 15%, var(--surface));
+  color: var(--text);
+}
+
+.guide-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+}
+
+.guide-entry {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  border-bottom: 1px solid var(--border);
+  padding: 18px 18px 18px 0;
+}
+
+.guide-entry:nth-child(even) {
+  border-left: 1px solid var(--border);
+  padding-left: 18px;
+  padding-right: 0;
+}
+
+.guide-entry span {
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.guide-entry h3,
+.guide-entry p {
+  margin: 0;
+}
+
+.guide-entry h3 {
+  margin-top: 3px;
+  font-size: 16px;
+}
+
+.guide-entry p,
+.guide-entry small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.guide-entry small {
+  font-size: 12px;
+}
+
+.guide-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding-top: 18px;
+}
+
+.guide-footer p {
+  max-width: 520px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.guide-footer div {
+  display: grid;
+  gap: 6px;
+}
+
+.guide-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .webhook-explainer {
@@ -1653,6 +1947,21 @@ input[type="range"] {
   animation: spin 800ms linear infinite;
 }
 
+@media (max-width: 1380px) {
+  .admin-stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .admin-users-toolbar {
+    grid-template-columns: minmax(260px, 1.4fr) repeat(3, minmax(140px, 1fr));
+  }
+
+  .admin-users-toolbar .users-summary,
+  .admin-users-toolbar .clear-filters {
+    justify-self: start;
+  }
+}
+
 @media (max-width: 1180px) {
   .workspace-grid {
     grid-template-columns: 1fr;
@@ -1674,6 +1983,15 @@ input[type="range"] {
 
   .admin-create-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bulk-actions {
+    grid-template-columns: auto 1fr;
+  }
+
+  .bulk-actions select,
+  .bulk-actions .btn {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1798,6 +2116,11 @@ input[type="range"] {
 
   .header-actions {
     justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .resource-btn {
+    flex: 1 1 180px;
   }
 
   .theme-toggle {
@@ -1823,6 +2146,47 @@ input[type="range"] {
   .compact-secret,
   .copy-row {
     grid-template-columns: 1fr;
+  }
+
+  .admin-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-stats-grid .stat-card {
+    padding: 14px;
+  }
+
+  .admin-selection-bar,
+  .guide-footer,
+  .modal-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .guide-list {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-entry,
+  .guide-entry:nth-child(even) {
+    border-left: 0;
+    padding: 16px 0;
+  }
+
+  .modal-backdrop {
+    align-items: end;
+    padding: 12px;
+  }
+
+  .modal-shell,
+  .modal-shell.wide {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    padding: 22px 18px;
+  }
+
+  .modal-actions .btn {
+    width: 100%;
   }
 
   .panel-footer {

@@ -28,6 +28,7 @@ const defaults = {
   "app.name": "Calculadora de Precificação de Serviços",
   "app.domain": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   "support.whatsapp": "",
+  "tutorial.youtubeUrl": "https://www.youtube.com/watch?v=ofuPr0mkmNA",
   "kiwify.webhookToken": "",
   "smtp.host": process.env.SMTP_HOST || "smtp.gmail.com",
   "smtp.port": Number(process.env.SMTP_PORT || 465),

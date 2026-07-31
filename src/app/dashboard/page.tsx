@@ -63,6 +63,8 @@ export default async function DashboardPage() {
         packagePrice: item.packagePrice
       }))}
       supportWhatsapp={settings.supportWhatsapp}
+      tutorialUrl={settings.tutorialUrl}
+      tutorialPromptSeenAt={user.tutorialPromptSeenAt?.toISOString() || null}
       canManageStock={Boolean(user.tenantId)}
     />
   );
