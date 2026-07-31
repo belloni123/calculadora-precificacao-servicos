@@ -28,6 +28,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { formatBrazilDate } from "@/lib/date-format";
 
 type UserStatus = "ACTIVE" | "BLOCKED" | "PENDING";
 type TenantStatus = "ACTIVE" | "BLOCKED" | "EXPIRED" | "PENDING";
@@ -686,7 +687,7 @@ export function AdminClient({
                           ? "Kiwify"
                           : "Acesso manual gratuito"}
                     </span>
-                    <span>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString("pt-BR") : "Sem login"}</span>
+                    <span>{user.lastLoginAt ? formatBrazilDate(user.lastLoginAt) : "Sem login"}</span>
                   </div>
                   <input aria-label="Nome" value={user.name} onChange={(event) => updateUserDraft(user.id, { name: event.target.value })} />
                   <input aria-label="E-mail" value={user.email} onChange={(event) => updateUserDraft(user.id, { email: event.target.value })} />
@@ -974,7 +975,7 @@ export function AdminClient({
                   <span>{key.prefix}... · {key.scopes.join(", ")}</span>
                 </div>
                 <span className={key.active ? "status-pill active" : "status-pill blocked"}>{key.active ? "Ativa" : "Revogada"}</span>
-                <span>{key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString("pt-BR") : "Sem uso"}</span>
+                <span>{key.lastUsedAt ? formatBrazilDate(key.lastUsedAt) : "Sem uso"}</span>
                 <button className="btn ghost" type="button" disabled={!key.active} onClick={() => revokeApiKey(key)}>
                   Revogar
                 </button>

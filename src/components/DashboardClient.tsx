@@ -28,6 +28,7 @@ import { FinancialGuideModal } from "@/components/FinancialGuideModal";
 import { SupportButton } from "@/components/SupportButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TutorialModal, TutorialPromptModal } from "@/components/TutorialModal";
+import { formatStoredDate } from "@/lib/date-format";
 import { youtubeVideoId } from "@/lib/youtube";
 
 type StockItem = {
@@ -568,7 +569,7 @@ export function DashboardClient({
         <div className="header-brand">
           <BrandLogo />
           <span className="subtle-text">
-            {user.tenantName} {user.accessEndsAt ? `· acesso até ${new Date(user.accessEndsAt).toLocaleDateString("pt-BR")}` : ""}
+            {user.tenantName} {user.accessEndsAt ? `· acesso até ${formatStoredDate(user.accessEndsAt)}` : ""}
           </span>
         </div>
         <div className="header-actions">
