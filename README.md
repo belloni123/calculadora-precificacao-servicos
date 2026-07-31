@@ -1,6 +1,6 @@
-# Calculadora de Precificacao de Servicos
+# Calculadora de Precificação de Serviços
 
-SaaS multi-tenant para precificacao de servicos da Agencia B16, com login por cliente, painel administrativo, almoxarifado, temas claro/escuro, SMTP configuravel e sincronizacao de acesso via webhook da Kiwify.
+SaaS multi-tenant para precificação de serviços da Agência B16, com login por cliente, painel administrativo, almoxarifado, temas claro/escuro, SMTP configurável e sincronização de acesso via webhook da Kiwify.
 
 ## Stack
 
@@ -9,14 +9,14 @@ SaaS multi-tenant para precificacao de servicos da Agencia B16, com login por cl
 - SQLite persistido em volume no Coolify
 - Nodemailer para SMTP Google Workspace
 - Cookies JWT com `jose`
-- Icones com `lucide-react` e `react-icons`
+- Ícones com `lucide-react` e `react-icons`
 
 ## Identidade visual
 
 - Logo horizontal: `public/logo.svg`
-- Icone/fav icon: `public/icon.svg`
+- Ícone/favicon: `public/icon.svg`
 - Cores principais: branco, chumbo `#2B2B2B` e amarelo ouro `#D6A11E`
-- Verde e vermelho ficam reservados para situacoes positivas, alertas e erros.
+- Verde e vermelho ficam reservados para situações positivas, alertas e erros.
 
 ## Rodar localmente
 
@@ -30,15 +30,15 @@ DATABASE_URL='file:./dev.db' AUTH_SECRET='local-dev-secret-local-dev-secret-loca
 Acesso administrativo:
 
 - Admin: `felipe@agenciab16.com.br`
-- A senha deve ser definida em `ADMIN_PASSWORD` no Coolify. O banco local desta pasta ja foi atualizado com a senha informada na conversa.
+- A senha deve ser definida em `ADMIN_PASSWORD` no Coolify. O banco local desta pasta já foi atualizado com a senha informada na conversa.
 - Cliente demo, quando `CREATE_DEMO_USER=true`: `cliente@exemplo.com` / `Cliente@123456`
 
 ## Deploy no Coolify
 
-1. Suba este repositorio no GitHub.
-2. Crie um recurso no Coolify usando o Dockerfile do repositorio.
-3. Configure o dominio `calculadora.agenciab16.com.br`.
-4. Configure as variaveis:
+1. Suba este repositório no GitHub.
+2. Crie um recurso no Coolify usando o Dockerfile do repositório.
+3. Configure o domínio `calculadora.agenciab16.com.br`.
+4. Configure as variáveis:
 
 ```bash
 DATABASE_URL=file:/app/data/prod.db
@@ -50,7 +50,7 @@ ADMIN_PASSWORD=defina-como-secret-no-coolify
 CREATE_DEMO_USER=false
 ```
 
-O `docker-compose.yml` ja declara o volume `calculadora_data` em `/app/data`.
+O `docker-compose.yml` já declara o volume `calculadora_data` em `/app/data`.
 
 Healthcheck:
 
@@ -81,11 +81,11 @@ No painel admin, abra `Webhook` e clique em `Criar webhook`. O sistema gera:
 - Token secreto para validar as chamadas.
 - Lista de eventos recomendados.
 
-O endpoint aceita o token no payload (`token`) ou em header (`x-kiwify-token`, `x-webhook-token` ou `Authorization: Bearer ...`).
+O endpoint aceita o token no payload (`token`) ou no cabeçalho (`x-kiwify-token`, `x-webhook-token` ou `Authorization: Bearer ...`).
 
 ## API aberta
 
-No painel admin, abra `API aberta` e crie uma chave. Ela deve ser usada no header:
+No painel admin, abra `API aberta` e crie uma chave. Ela deve ser usada no cabeçalho:
 
 ```http
 Authorization: Bearer SUA_CHAVE_API
@@ -118,21 +118,21 @@ curl -X POST https://calculadora.agenciab16.com.br/api/public/v1/customers \
 
 ## SMTP
 
-O painel `Configuracoes` permite cadastrar SMTP no estilo de um painel operacional:
+O painel `Configurações` permite cadastrar SMTP no estilo de um painel operacional:
 
 - Host
 - Porta
 - Segurança: SSL, TLS/STARTTLS ou sem segurança
-- Usuario
+- Usuário
 - Senha
 - Nome do remetente
-- E-mail remetente
-- Botao de teste SMTP
+- E-mail do remetente
+- Botão de teste SMTP
 
-## Observacoes
+## Observações
 
-- A Kiwify e a fonte de pagamento/assinatura. O app precisa do proprio banco para usuarios, senhas, tenants, almoxarifado, configuracoes SMTP e historico de webhooks.
-- O acesso padrao criado por compra aprovada dura 1 ano quando o payload nao traz data de termino.
-- SMTP pode ser configurado pelo painel admin em `Configuracoes`.
-- A senha SMTP salva pelo painel e criptografada no banco com `SETTINGS_ENCRYPTION_KEY` ou, na ausencia dela, com `AUTH_SECRET`.
-- A revisao de seguranca e checklist de producao ficam em `SECURITY.md` e `docs/SECURITY_REVIEW.md`.
+- A Kiwify é a fonte de pagamento/assinatura. O app precisa do próprio banco para usuários, senhas, contas, almoxarifado, configurações SMTP e histórico de webhooks.
+- O acesso padrão criado por compra aprovada dura 1 ano quando o payload não traz data de término.
+- O SMTP pode ser configurado pelo painel admin em `Configurações`.
+- A senha SMTP salva pelo painel é criptografada no banco com `SETTINGS_ENCRYPTION_KEY` ou, na ausência dela, com `AUTH_SECRET`.
+- A revisão de segurança e o checklist de produção ficam em `SECURITY.md` e `docs/SECURITY_REVIEW.md`.

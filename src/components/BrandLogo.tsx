@@ -19,8 +19,8 @@ export function BrandLogo({ compact = false, className = "" }: BrandLogoProps) {
         </svg>
       </span>
       <span className="brand-logo-text">
-        <strong>{compact ? "Calculadora" : "Calculadora de Precificacao"}</strong>
-        <em>{compact ? "Precificacao de Servicos" : "de Servicos"}</em>
+        <strong>B16 Calc</strong>
+        <em>{compact ? "Precificação" : "Precificação de serviços"}</em>
       </span>
     </div>
   );

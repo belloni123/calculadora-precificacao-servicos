@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   try {
     payload = JSON.parse(rawBody);
   } catch {
-    return NextResponse.json({ error: "JSON invalido." }, { status: 400 });
+    return NextResponse.json({ error: "JSON inválido." }, { status: 400 });
   }
 
   const settings = await getSettings();
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
 
   if (!validateKiwifyToken(payload, expectedToken, headerToken)) {
-    return NextResponse.json({ error: "Token de webhook invalido." }, { status: 401 });
+    return NextResponse.json({ error: "Token de webhook inválido." }, { status: 401 });
   }
 
   const parsed = parseKiwifyPayload(payload, rawBody);
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
 
       await db.webhookEvent.update({
         where: { id: event.id },
-        data: { status: "PROCESSED", processedAt: new Date(), error: tenant ? null : "Tenant nao encontrado para bloqueio." }
+        data: { status: "PROCESSED", processedAt: new Date(), error: tenant ? null : "Conta não encontrada para bloqueio." }
       });
 
       return NextResponse.json({ ok: true, action: "blocked", foundTenant: Boolean(tenant) });
@@ -73,9 +73,9 @@ export async function POST(request: NextRequest) {
     if (!parsed.email) {
       await db.webhookEvent.update({
         where: { id: event.id },
-        data: { status: "FAILED", processedAt: new Date(), error: "E-mail do cliente nao encontrado no payload." }
+        data: { status: "FAILED", processedAt: new Date(), error: "E-mail do cliente não encontrado no payload." }
       });
-      return NextResponse.json({ error: "E-mail do cliente nao encontrado." }, { status: 422 });
+      return NextResponse.json({ error: "E-mail do cliente não encontrado." }, { status: 422 });
     }
 
     const email = normalizeEmail(parsed.email);

@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
   const payload = await request.json().catch(() => null);
   const parsed = schema.safeParse(payload);
-  if (!parsed.success) return NextResponse.json({ error: "Dados invalidos." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
 
   const token = `b16_${makeToken(28)}`;
   const prefix = token.slice(0, 12);

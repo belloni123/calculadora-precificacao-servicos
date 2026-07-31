@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { decryptSecretValue, encryptSecretValue } from "@/lib/security";
 
 export const DEFAULT_SETTINGS = {
-  "app.name": "Calculadora de Precificacao de Servicos",
+  "app.name": "Calculadora de Precificação de Serviços",
   "app.domain": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   "support.whatsapp": "",
   "kiwify.webhookToken": "",
@@ -14,7 +14,7 @@ export const DEFAULT_SETTINGS = {
   "smtp.security": process.env.SMTP_SECURITY || (String(process.env.SMTP_SECURE || "true") === "true" ? "ssl" : "tls"),
   "smtp.user": process.env.SMTP_USER || "",
   "smtp.pass": process.env.SMTP_PASS || "",
-  "smtp.fromName": process.env.SMTP_FROM_NAME || "Calculadora de Precificacao de Servicos",
+  "smtp.fromName": process.env.SMTP_FROM_NAME || "Calculadora de Precificação de Serviços",
   "smtp.fromEmail": process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER || ""
 } as const;
 

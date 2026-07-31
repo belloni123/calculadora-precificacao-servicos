@@ -23,7 +23,7 @@ async function buildTransport() {
   const user = String(settings["smtp.user"] || process.env.SMTP_USER || "");
   const pass = String(settings["smtp.pass"] || process.env.SMTP_PASS || "");
   const fromEmail = String(settings["smtp.fromEmail"] || process.env.SMTP_FROM_EMAIL || user);
-  const fromName = String(settings["smtp.fromName"] || process.env.SMTP_FROM_NAME || "Calculadora de Precificacao");
+  const fromName = String(settings["smtp.fromName"] || process.env.SMTP_FROM_NAME || "Calculadora de Precificação");
 
   if (!host || !fromEmail) {
     return { ready: false as const, reason: "SMTP sem host ou remetente configurado." };
@@ -65,14 +65,14 @@ export async function sendWelcomeEmail(input: {
   await transport.transporter.sendMail({
     to: input.to,
     from: transport.from,
-    subject: "Seu acesso a Calculadora de Precificacao de Servicos",
-    text: `Ola, ${input.name}.\n\nSeu acesso foi liberado.\n\nLogin: ${input.to}\nSenha temporaria: ${input.password}\n\nAcesse: ${loginUrl}`,
+    subject: "Seu acesso à Calculadora de Precificação de Serviços",
+    text: `Olá, ${input.name}.\n\nSeu acesso foi liberado.\n\nLogin: ${input.to}\nSenha temporária: ${input.password}\n\nAcesse: ${loginUrl}`,
     html: `
       <div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">
         <h1 style="font-size:22px;margin:0 0 12px">Seu acesso foi liberado</h1>
-        <p>Ola, ${safeName}.</p>
-        <p>Use os dados abaixo para acessar a Calculadora de Precificacao de Servicos.</p>
-        <p><strong>Login:</strong> ${escapeHtml(input.to)}<br><strong>Senha temporaria:</strong> ${safePassword}</p>
+        <p>Olá, ${safeName}.</p>
+        <p>Use os dados abaixo para acessar a Calculadora de Precificação de Serviços.</p>
+        <p><strong>Login:</strong> ${escapeHtml(input.to)}<br><strong>Senha temporária:</strong> ${safePassword}</p>
         <p><a href="${loginUrl}" style="color:#0f766e;font-weight:bold">Acessar calculadora</a></p>
       </div>
     `
@@ -94,12 +94,12 @@ export async function sendPasswordResetEmail(input: {
   await transport.transporter.sendMail({
     to: input.to,
     from: transport.from,
-    subject: "Redefinicao de senha",
-    text: `Ola, ${input.name}.\n\nRedefina sua senha aqui: ${resetUrl}\n\nEste link expira em 1 hora.`,
+    subject: "Redefinição de senha",
+    text: `Olá, ${input.name}.\n\nRedefina sua senha aqui: ${resetUrl}\n\nEste link expira em 1 hora.`,
     html: `
       <div style="font-family:Arial,sans-serif;color:#111827;line-height:1.6">
         <h1 style="font-size:22px;margin:0 0 12px">Redefina sua senha</h1>
-        <p>Ola, ${escapeHtml(input.name || "cliente")}.</p>
+        <p>Olá, ${escapeHtml(input.name || "cliente")}.</p>
         <p>O link abaixo expira em 1 hora.</p>
         <p><a href="${resetUrl}" style="color:#0f766e;font-weight:bold">Criar nova senha</a></p>
       </div>
@@ -120,12 +120,12 @@ export async function sendSmtpTestEmail(to?: string): Promise<MailResult> {
   await transport.transporter.sendMail({
     to: target,
     from: transport.from,
-    subject: "Teste SMTP - Calculadora de Precificacao",
-    text: "Se voce recebeu este e-mail, o SMTP da Calculadora de Precificacao de Servicos esta funcionando.",
+    subject: "Teste SMTP - Calculadora de Precificação",
+    text: "Se você recebeu este e-mail, o SMTP da Calculadora de Precificação de Serviços está funcionando.",
     html: `
       <div style="font-family:Arial,sans-serif;color:#2b2b2b;line-height:1.6">
         <h1 style="font-size:22px;margin:0 0 12px">SMTP funcionando</h1>
-        <p>Este e-mail confirma que a configuracao SMTP da Calculadora de Precificacao de Servicos esta ativa.</p>
+        <p>Este e-mail confirma que a configuração SMTP da Calculadora de Precificação de Serviços está ativa.</p>
       </div>
     `
   });

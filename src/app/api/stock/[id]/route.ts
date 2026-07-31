@@ -18,18 +18,18 @@ type Params = {
 export async function PUT(request: Request, { params }: Params) {
   const { user, response } = await requireActiveApiUser();
   if (response) return response;
-  if (!user?.tenantId) return NextResponse.json({ error: "Tenant nao encontrado." }, { status: 403 });
+  if (!user?.tenantId) return NextResponse.json({ error: "Conta não encontrada." }, { status: 403 });
 
   const { id } = await params;
   const payload = await request.json().catch(() => null);
   const parsed = stockSchema.safeParse(payload);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Dados do material invalidos." }, { status: 400 });
+    return NextResponse.json({ error: "Dados do material inválidos." }, { status: 400 });
   }
 
   const exists = await db.stockItem.findFirst({ where: { id, tenantId: user.tenantId } });
-  if (!exists) return NextResponse.json({ error: "Material nao encontrado." }, { status: 404 });
+  if (!exists) return NextResponse.json({ error: "Material não encontrado." }, { status: 404 });
 
   const item = await db.stockItem.update({
     where: { id },
@@ -48,11 +48,11 @@ export async function PUT(request: Request, { params }: Params) {
 export async function DELETE(_request: Request, { params }: Params) {
   const { user, response } = await requireActiveApiUser();
   if (response) return response;
-  if (!user?.tenantId) return NextResponse.json({ error: "Tenant nao encontrado." }, { status: 403 });
+  if (!user?.tenantId) return NextResponse.json({ error: "Conta não encontrada." }, { status: 403 });
 
   const { id } = await params;
   const exists = await db.stockItem.findFirst({ where: { id, tenantId: user.tenantId } });
-  if (!exists) return NextResponse.json({ error: "Material nao encontrado." }, { status: 404 });
+  if (!exists) return NextResponse.json({ error: "Material não encontrado." }, { status: 404 });
 
   await db.stockItem.delete({ where: { id } });
   return NextResponse.json({ ok: true });

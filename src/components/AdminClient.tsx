@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Calculator,
   Check,
   Clipboard,
   Copy,
@@ -75,6 +76,8 @@ type AdminClientProps = {
   initialApiKeys: ApiKey[];
 };
 
+type MessageTone = "success" | "danger";
+
 function dateValue(date: string | null | undefined) {
   if (!date) return "";
   return new Date(date).toISOString().slice(0, 10);
@@ -96,11 +99,17 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
   const [webhookBusy, setWebhookBusy] = useState(false);
   const [smtpTesting, setSmtpTesting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<MessageTone>("success");
 
   const endpoint = useMemo(() => {
     const base = String(settings["app.domain"] || "https://calculadora.agenciab16.com.br").replace(/\/$/, "");
     return `${base}/api/webhooks/kiwify`;
   }, [settings]);
+
+  function showMessage(text: string, tone: MessageTone = "success") {
+    setMessage(text);
+    setMessageTone(tone);
+  }
 
   async function refreshUsers(query = searchTerm, signal?: AbortSignal) {
     const params = new URLSearchParams();
@@ -125,7 +134,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
       refreshUsers(searchTerm, controller.signal).catch((error) => {
         if (error?.name !== "AbortError") {
           setSearchingUsers(false);
-          setMessage("Nao foi possivel pesquisar usuarios.");
+          showMessage("Não foi possível pesquisar usuários.", "danger");
         }
       });
     }, 300);
@@ -168,7 +177,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
       })
     });
     setSavingId(null);
-    setMessage(response.ok ? "Usuario atualizado." : "Nao foi possivel salvar o usuario.");
+    showMessage(response.ok ? "Usuário atualizado." : "Não foi possível salvar o usuário.", response.ok ? "success" : "danger");
     const input = document.getElementById(`password-${user.id}`) as HTMLInputElement | null;
     if (input) input.value = "";
   }
@@ -199,7 +208,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
     const data = await response.json().catch(() => ({}));
     if (response.ok && data.settings) setSettings(data.settings);
     setSavingSettings(false);
-    setMessage(response.ok ? "Configuracoes salvas." : "Nao foi possivel salvar as configuracoes.");
+    showMessage(response.ok ? "Configurações salvas." : "Não foi possível salvar as configurações.", response.ok ? "success" : "danger");
   }
 
   async function createUser(event: FormEvent<HTMLFormElement>) {
@@ -229,20 +238,20 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
       setSearchTerm("");
       await refreshUsers("");
       formElement.reset();
-      setMessage("Acesso gratuito criado.");
+      showMessage("Acesso gratuito criado.");
     } else {
-      setMessage(data.error || "Nao foi possivel criar o usuario.");
+      showMessage(data.error || "Não foi possível criar o usuário.", "danger");
     }
   }
 
   async function copyEndpoint() {
     await navigator.clipboard.writeText(endpoint);
-    setMessage("URL copiada.");
+    showMessage("URL copiada.");
   }
 
   async function copyText(value: string, label = "Copiado.") {
     await navigator.clipboard.writeText(value);
-    setMessage(label);
+    showMessage(label);
   }
 
   async function generateWebhook() {
@@ -252,10 +261,10 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
     setWebhookBusy(false);
     if (response.ok) {
       setSettings(data.settings || settings);
-      setMessage("Webhook criado. Copie a URL e o token para a Kiwify.");
+      showMessage("Webhook criado. Copie a URL e o token para a Kiwify.");
       return;
     }
-    setMessage(data.error || "Nao foi possivel criar o webhook.");
+    showMessage(data.error || "Não foi possível criar o webhook.", "danger");
   }
 
   async function testWebhook() {
@@ -263,7 +272,10 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
     const response = await fetch("/api/admin/webhook/test", { method: "POST" });
     const data = await response.json().catch(() => ({}));
     setWebhookBusy(false);
-    setMessage(response.ok ? `Webhook validado com cliente teste ${data.testEmail}.` : data.error || "Falha no teste do webhook.");
+    showMessage(
+      response.ok ? `Webhook validado com o cliente de teste ${data.testEmail}.` : data.error || "Falha no teste do webhook.",
+      response.ok ? "success" : "danger"
+    );
   }
 
   async function testSmtp() {
@@ -275,7 +287,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
     });
     const data = await response.json().catch(() => ({}));
     setSmtpTesting(false);
-    setMessage(response.ok ? "E-mail de teste enviado." : data.error || "Nao foi possivel enviar o teste SMTP.");
+    showMessage(response.ok ? "E-mail de teste enviado." : data.error || "Não foi possível enviar o teste SMTP.", response.ok ? "success" : "danger");
   }
 
   async function createApiKey(event: FormEvent<HTMLFormElement>) {
@@ -294,20 +306,20 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
       setApiKeys((current) => [data.key, ...current]);
       setNewApiToken(data.token);
       event.currentTarget.reset();
-      setMessage("Chave criada. Copie agora, ela nao sera exibida de novo.");
+      showMessage("Chave criada. Copie-a agora, pois ela não será exibida novamente.");
       return;
     }
-    setMessage(data.error || "Nao foi possivel criar a chave.");
+    showMessage(data.error || "Não foi possível criar a chave.", "danger");
   }
 
   async function revokeApiKey(key: ApiKey) {
     const response = await fetch(`/api/admin/api-keys/${key.id}`, { method: "DELETE" });
     if (response.ok) {
       setApiKeys((current) => current.map((item) => (item.id === key.id ? { ...item, active: false } : item)));
-      setMessage("Chave revogada.");
+      showMessage("Chave revogada.");
       return;
     }
-    setMessage("Nao foi possivel revogar a chave.");
+    showMessage("Não foi possível revogar a chave.", "danger");
   }
 
   return (
@@ -316,9 +328,13 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
         <div className="header-brand">
           <BrandLogo />
           <p className="eyebrow">Painel administrativo</p>
-          <span className="subtle-text">Usuarios, assinaturas, SMTP e webhook Kiwify</span>
+          <span className="subtle-text">Usuários, assinaturas, SMTP e webhook da Kiwify</span>
         </div>
         <div className="header-actions">
+          <a className="btn ghost" href="/dashboard">
+            <Calculator size={17} />
+            Calculadora
+          </a>
           <ThemeToggle />
           <LogoutButton className="btn ghost" />
         </div>
@@ -334,11 +350,11 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
       <nav className="tabs">
         <button className={tab === "users" ? "active" : ""} type="button" onClick={() => setTab("users")}>
           <UserCog size={18} />
-          Usuarios
+          Usuários
         </button>
         <button className={tab === "settings" ? "active" : ""} type="button" onClick={() => setTab("settings")}>
           <ServerCog size={18} />
-          Configuracoes
+          Configurações
         </button>
         <button className={tab === "webhook" ? "active" : ""} type="button" onClick={() => setTab("webhook")}>
           <KeyRound size={18} />
@@ -350,7 +366,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
         </button>
       </nav>
 
-      {message ? <div className="toast">{message}</div> : null}
+      {message ? <div className={`toast ${messageTone}`}>{message}</div> : null}
 
       {tab === "users" ? (
         <div className="stack animate-in">
@@ -364,11 +380,14 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
               <input name="email" placeholder="E-mail" type="email" required />
               <input name="cpf" placeholder="CPF" />
               <input name="phone" placeholder="Telefone" />
-              <input name="accessEndsAt" type="date" aria-label="Validade do acesso gratuito" />
-              <input name="password" placeholder="Senha temporaria" />
+              <label className="field admin-date-field">
+                <span>Validade do acesso</span>
+                <input name="accessEndsAt" type="date" />
+              </label>
+              <input name="password" placeholder="Senha forte (opcional)" />
               <label className="check-row free-access-check">
                 <input name="freeAccess" type="checkbox" checked readOnly />
-                Gratuito
+                Acesso gratuito
               </label>
               <label className="check-row">
                 <input name="sendEmail" type="checkbox" defaultChecked />
@@ -381,7 +400,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
             </form>
             {createdPassword ? (
               <div className="secret-box compact-secret">
-                <span>Senha temporaria para {createdPassword.email}</span>
+                <span>Senha temporária para {createdPassword.email}</span>
                 <code>{createdPassword.password}</code>
                 <button className="btn ghost" type="button" onClick={() => copyText(createdPassword.password, "Senha copiada.")}>
                   <Clipboard size={17} />
@@ -403,7 +422,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
               </label>
               <span className="users-summary">
                 {searchingUsers ? <Loader2 className="spin" size={15} /> : null}
-                {usersTotal > users.length ? `Mostrando ${users.length} de ${usersTotal}` : `${users.length} usuario${users.length === 1 ? "" : "s"}`}
+                {usersTotal > users.length ? `Mostrando ${users.length} de ${usersTotal}` : `${users.length} usuário${users.length === 1 ? "" : "s"}`}
               </span>
               {searchTerm ? (
                 <button className="icon-btn" type="button" onClick={() => setSearchTerm("")} aria-label="Limpar pesquisa">
@@ -421,9 +440,9 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
                         ? "Admin"
                         : user.tenant?.kiwifySubscriptionId
                           ? "Kiwify"
-                          : "Manual gratuito"}
+                          : "Acesso manual gratuito"}
                     </span>
-                    <span>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString("pt-BR") : "sem login"}</span>
+                    <span>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleDateString("pt-BR") : "Sem login"}</span>
                   </div>
                   <input value={user.name} onChange={(event) => updateUserDraft(user.id, { name: event.target.value })} />
                   <input value={user.email} onChange={(event) => updateUserDraft(user.id, { email: event.target.value })} />
@@ -440,10 +459,10 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
                         value={user.tenant.status}
                         onChange={(event) => updateUserDraft(user.id, { tenant: { status: event.target.value as TenantStatus } })}
                       >
-                        <option value="ACTIVE">Tenant ativo</option>
-                        <option value="BLOCKED">Tenant bloqueado</option>
-                        <option value="EXPIRED">Tenant vencido</option>
-                        <option value="PENDING">Tenant pendente</option>
+                        <option value="ACTIVE">Conta ativa</option>
+                        <option value="BLOCKED">Conta bloqueada</option>
+                        <option value="EXPIRED">Conta vencida</option>
+                        <option value="PENDING">Conta pendente</option>
                       </select>
                       <input
                         type="date"
@@ -464,12 +483,12 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
                     </>
                   )}
                   <input id={`password-${user.id}`} placeholder="Nova senha" />
-                  <button className="icon-btn" type="button" onClick={() => saveUser(user)} aria-label="Salvar usuario">
+                  <button className="icon-btn" type="button" onClick={() => saveUser(user)} aria-label="Salvar usuário">
                     {savingId === user.id ? <span className="mini-loader" /> : <Save size={16} />}
                   </button>
                 </div>
               )) : (
-                <div className="empty-state">Nenhum usuario encontrado.</div>
+                <div className="empty-state">Nenhum usuário encontrado.</div>
               )}
             </div>
           </section>
@@ -484,48 +503,48 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
           </div>
           <form className="settings-grid" onSubmit={saveSettings}>
             <label className="field">
-              <span>Dominio</span>
+              <span>Domínio</span>
               <input name="app.domain" defaultValue={String(settings["app.domain"] || "")} />
             </label>
             <label className="field">
-              <span>WhatsApp suporte</span>
+              <span>WhatsApp de suporte</span>
               <input name="support.whatsapp" defaultValue={String(settings["support.whatsapp"] || "")} placeholder="5599999999999" />
             </label>
             <label className="field">
-              <span>SMTP host</span>
+              <span>Servidor SMTP</span>
               <input name="smtp.host" defaultValue={String(settings["smtp.host"] || "")} />
             </label>
             <label className="field">
-              <span>SMTP porta</span>
+              <span>Porta SMTP</span>
               <input name="smtp.port" type="number" defaultValue={Number(settings["smtp.port"] || 465)} />
             </label>
             <label className="field">
-              <span>Seguranca</span>
+              <span>Segurança</span>
               <select name="smtp.security" defaultValue={String(settings["smtp.security"] || (settings["smtp.secure"] ? "ssl" : "tls"))}>
                 <option value="ssl">SSL</option>
                 <option value="tls">TLS / STARTTLS</option>
-                <option value="none">Sem seguranca</option>
+                <option value="none">Sem segurança</option>
               </select>
             </label>
             <label className="field">
-              <span>SMTP usuario</span>
+              <span>Usuário SMTP</span>
               <input name="smtp.user" defaultValue={String(settings["smtp.user"] || "")} />
             </label>
             <label className="field">
-              <span>SMTP senha</span>
+              <span>Senha SMTP</span>
               <input name="smtp.pass" type="password" defaultValue={String(settings["smtp.pass"] || "")} />
             </label>
             <label className="field">
-              <span>Nome remetente</span>
+              <span>Nome do remetente</span>
               <input name="smtp.fromName" defaultValue={String(settings["smtp.fromName"] || "")} />
             </label>
             <label className="field">
-              <span>E-mail remetente</span>
+              <span>E-mail do remetente</span>
               <input name="smtp.fromEmail" defaultValue={String(settings["smtp.fromEmail"] || "")} />
             </label>
             <button className="btn primary" disabled={savingSettings}>
               {savingSettings ? <Loader2 className="spin" size={17} /> : <Save size={17} />}
-              Salvar configuracoes
+              Salvar configurações
             </button>
             <button className="btn ghost" type="button" disabled={smtpTesting} onClick={testSmtp}>
               {smtpTesting ? <Loader2 className="spin" size={17} /> : <ServerCog size={17} />}
@@ -539,7 +558,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
         <section className="panel webhook-panel animate-in">
           <div className="panel-title">
             <KeyRound size={18} />
-            <h2>Endpoint Kiwify</h2>
+            <h2>Endpoint da Kiwify</h2>
           </div>
           <p className="panel-copy">
             Gere o webhook aqui e cadastre estes dados na Kiwify. Quando chegar `compra_aprovada` ou `subscription_renewed`, o sistema cria ou reativa o cliente e envia o e-mail de acesso.
@@ -552,7 +571,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
             </button>
           </div>
           <div className="copy-row">
-            <code>{String(settings["kiwify.webhookToken"] || "Token ainda nao gerado")}</code>
+            <code>{String(settings["kiwify.webhookToken"] || "Token ainda não gerado")}</code>
             <button className="btn ghost" type="button" onClick={() => copyText(String(settings["kiwify.webhookToken"] || ""), "Token copiado.")}>
               <Clipboard size={17} />
               Copiar token
@@ -588,7 +607,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
             Use uma chave Bearer para criar, consultar, bloquear ou reativar clientes por integrações externas.
           </p>
           <form className="api-key-form" onSubmit={createApiKey}>
-            <input name="name" placeholder="Nome da integracao. Ex.: Parceiro externo" required />
+            <input name="name" placeholder="Nome da integração. Ex.: Parceiro externo" required />
             <button className="btn primary">
               <Plus size={17} />
               Criar chave
@@ -614,7 +633,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
               <code>{`GET ${String(settings["app.domain"] || "https://calculadora.agenciab16.com.br").replace(/\/$/, "")}/api/public/v1/customers?email=cliente@email.com`}</code>
             </div>
             <div>
-              <strong>Header</strong>
+              <strong>Cabeçalho</strong>
               <code>Authorization: Bearer SUA_CHAVE_API</code>
             </div>
           </div>
@@ -626,7 +645,7 @@ export function AdminClient({ initialUsers, initialUsersTotal, initialStats, ini
                   <span>{key.prefix}... · {key.scopes.join(", ")}</span>
                 </div>
                 <span className={key.active ? "status-pill active" : "status-pill blocked"}>{key.active ? "Ativa" : "Revogada"}</span>
-                <span>{key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString("pt-BR") : "sem uso"}</span>
+                <span>{key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString("pt-BR") : "Sem uso"}</span>
                 <button className="btn ghost" type="button" disabled={!key.active} onClick={() => revokeApiKey(key)}>
                   Revogar
                 </button>

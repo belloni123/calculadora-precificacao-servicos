@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Calculadora de Precificacao de Servicos",
-  description: "SaaS para precificar servicos com margem, custos diretos, variaveis e almoxarifado.",
+  title: "Calculadora de Precificação de Serviços",
+  description: "SaaS para precificar serviços com margem, custos diretos, variáveis e almoxarifado.",
   icons: {
     icon: "/icon.svg"
   }

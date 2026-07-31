@@ -19,7 +19,7 @@ export type CurrentUser = User & { tenant: Tenant | null };
 function getSecret() {
   const secret = process.env.AUTH_SECRET || "";
   if (process.env.NODE_ENV === "production" && secret.length < 32) {
-    throw new Error("AUTH_SECRET precisa ter pelo menos 32 caracteres em producao.");
+    throw new Error("AUTH_SECRET precisa ter pelo menos 32 caracteres em produção.");
   }
   return new TextEncoder().encode(secret);
 }

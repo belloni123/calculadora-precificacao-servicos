@@ -15,7 +15,7 @@ export async function requirePublicApiKey(request: Request, scope: "customers:re
   });
 
   if (!apiKey || !apiKey.active) {
-    return { apiKey: null, response: NextResponse.json({ error: "API key invalida." }, { status: 401 }) };
+    return { apiKey: null, response: NextResponse.json({ error: "Chave de API inválida." }, { status: 401 }) };
   }
 
   const scopes = new Set(apiKey.scopes.split(",").map((item) => item.trim()));

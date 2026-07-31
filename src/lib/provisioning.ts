@@ -85,7 +85,7 @@ export async function provisionCustomerAccess(input: ProvisionCustomerInput) {
       name: user.name,
       password: temporaryPassword
     }).catch((error) => ({ sent: false, reason: String(error) }));
-    if (!result.sent) mailNote = result.reason || "E-mail nao enviado.";
+    if (!result.sent) mailNote = result.reason || "E-mail não enviado.";
   }
 
   return {

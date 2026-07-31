@@ -103,7 +103,7 @@ export function proxy(request: NextRequest) {
     const hasAuthCookie = Boolean(request.cookies.get("b16_session"));
     const isAuthEndpoint = pathname.startsWith("/api/auth/");
     if ((hasAuthCookie || isAuthEndpoint) && !isSameOrigin(request)) {
-      return blocked(403, { error: "Origem da requisicao nao permitida." });
+      return blocked(403, { error: "Origem da requisição não permitida." });
     }
   }
 
