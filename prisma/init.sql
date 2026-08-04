@@ -48,6 +48,27 @@ CREATE TABLE IF NOT EXISTS "StockItem" (
   CONSTRAINT "StockItem_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS "ServiceQuote" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  "clientName" TEXT NOT NULL,
+  "title" TEXT NOT NULL,
+  "quoteDate" DATETIME NOT NULL,
+  "imageData" TEXT,
+  "margin" REAL NOT NULL,
+  "variablePct" REAL NOT NULL,
+  "totalCost" REAL NOT NULL,
+  "variableAmount" REAL NOT NULL,
+  "profit" REAL NOT NULL,
+  "finalPrice" REAL NOT NULL,
+  "targetPrice" REAL,
+  "variablesJson" TEXT NOT NULL,
+  "costsJson" TEXT NOT NULL,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" DATETIME NOT NULL,
+  CONSTRAINT "ServiceQuote_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS "AppSetting" (
   "key" TEXT NOT NULL PRIMARY KEY,
   "value" TEXT NOT NULL,
@@ -98,6 +119,8 @@ CREATE INDEX IF NOT EXISTS "User_role_idx" ON "User"("role");
 CREATE INDEX IF NOT EXISTS "User_status_idx" ON "User"("status");
 CREATE INDEX IF NOT EXISTS "User_lastLoginAt_idx" ON "User"("lastLoginAt");
 CREATE INDEX IF NOT EXISTS "StockItem_tenantId_idx" ON "StockItem"("tenantId");
+CREATE INDEX IF NOT EXISTS "ServiceQuote_userId_quoteDate_idx" ON "ServiceQuote"("userId", "quoteDate");
+CREATE INDEX IF NOT EXISTS "ServiceQuote_userId_updatedAt_idx" ON "ServiceQuote"("userId", "updatedAt");
 CREATE UNIQUE INDEX IF NOT EXISTS "PasswordResetToken_tokenHash_key" ON "PasswordResetToken"("tokenHash");
 CREATE INDEX IF NOT EXISTS "PasswordResetToken_userId_idx" ON "PasswordResetToken"("userId");
 CREATE INDEX IF NOT EXISTS "PasswordResetToken_expiresAt_idx" ON "PasswordResetToken"("expiresAt");

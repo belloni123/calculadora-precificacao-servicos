@@ -3,13 +3,20 @@
 import {
   AlertCircle,
   BookOpen,
+  CalendarDays,
   Calculator,
   CheckCircle2,
   CirclePlay,
   ClipboardList,
+  Eye,
+  FileImage,
   FileSpreadsheet,
+  FileText,
+  ImagePlus,
+  Loader2,
   LogOut,
   Package,
+  Pencil,
   Plus,
   RotateCcw,
   Save,
@@ -25,6 +32,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { FinancialGuideModal } from "@/components/FinancialGuideModal";
+import { ModalShell } from "@/components/ModalShell";
 import { SupportButton } from "@/components/SupportButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TutorialModal, TutorialPromptModal } from "@/components/TutorialModal";
@@ -76,6 +84,33 @@ type ImportMapping = Record<ImportField, string>;
 
 type SpreadsheetCell = string | number | boolean | Date | null;
 
+type QuoteSummary = {
+  id: string;
+  clientName: string;
+  title: string;
+  quoteDate: string;
+  finalPrice: number;
+  totalCost: number;
+  margin: number;
+  updatedAt: string;
+  hasImage: boolean;
+};
+
+type QuoteDetail = QuoteSummary & {
+  imageData: string | null;
+  variablePct: number;
+  variableAmount: number;
+  profit: number;
+  targetPrice: number | null;
+  variables: VariableLine[];
+  costs: (CostLine & {
+    stockItemName?: string;
+    stockBaseUnit?: string;
+    calculatedValue: number;
+  })[];
+  createdAt: string;
+};
+
 type DashboardClientProps = {
   user: {
     name: string;
@@ -85,6 +120,7 @@ type DashboardClientProps = {
     isAdmin?: boolean;
   };
   initialStock: StockItem[];
+  initialQuotes: QuoteSummary[];
   supportWhatsapp?: string;
   tutorialUrl?: string;
   tutorialPromptSeenAt?: string | null;
@@ -113,6 +149,13 @@ const categories: { value: CostCategory; label: string }[] = [
 ];
 
 const uid = () => Math.random().toString(36).slice(2, 10);
+
+const todayInputDate = () => {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
+};
 
 const blankVariables = (): VariableLine[] => [
   { id: uid(), label: "Impostos", pct: 0 },
@@ -282,12 +325,13 @@ function parseSpreadsheetUnit(value: SpreadsheetCell): Unit | null {
 export function DashboardClient({
   user,
   initialStock,
+  initialQuotes,
   supportWhatsapp,
   tutorialUrl = "",
   tutorialPromptSeenAt,
   canManageStock = true
 }: DashboardClientProps) {
-  const [tab, setTab] = useState<"calc" | "stock">("calc");
+  const [tab, setTab] = useState<"calc" | "quotes" | "stock">("calc");
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const hasTutorial = Boolean(youtubeVideoId(tutorialUrl));
@@ -301,6 +345,18 @@ export function DashboardClient({
   const [savingStockId, setSavingStockId] = useState<string | null>(null);
   const [variables, setVariables] = useState<VariableLine[]>(blankVariables);
   const [costs, setCosts] = useState<CostLine[]>(blankCosts);
+  const [quotes, setQuotes] = useState<QuoteSummary[]>(initialQuotes);
+  const [quoteSearch, setQuoteSearch] = useState("");
+  const [currentQuoteId, setCurrentQuoteId] = useState<string | null>(null);
+  const [quoteClientName, setQuoteClientName] = useState("");
+  const [quoteTitle, setQuoteTitle] = useState("");
+  const [quoteDate, setQuoteDate] = useState(todayInputDate);
+  const [quoteImage, setQuoteImage] = useState<string | null>(null);
+  const [quoteImageName, setQuoteImageName] = useState("");
+  const [savingQuote, setSavingQuote] = useState(false);
+  const [loadingQuoteId, setLoadingQuoteId] = useState<string | null>(null);
+  const [viewQuote, setViewQuote] = useState<QuoteDetail | null>(null);
+  const [quoteMessage, setQuoteMessage] = useState<{ text: string; tone: "success" | "danger" } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importFileName, setImportFileName] = useState("");
   const [importHeaders, setImportHeaders] = useState<SpreadsheetCell[]>([]);
@@ -309,6 +365,7 @@ export function DashboardClient({
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState<{ text: string; tone: "success" | "danger" } | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const quoteImageInputRef = useRef<HTMLInputElement>(null);
 
   const math = useMemo(() => {
     const variablePct = variables.reduce((sum, variable) => sum + Number(variable.pct || 0), 0);
@@ -384,6 +441,11 @@ export function DashboardClient({
     if (!term) return true;
     return `${item.sku || ""} ${item.name}`.toLowerCase().includes(term);
   });
+  const visibleQuotes = quotes.filter((quote) => {
+    const term = quoteSearch.trim().toLocaleLowerCase("pt-BR");
+    if (!term) return true;
+    return `${quote.clientName} ${quote.title}`.toLocaleLowerCase("pt-BR").includes(term);
+  });
 
   function updateVariable(id: string, patch: Partial<VariableLine>) {
     setExampleActive(false);
@@ -405,6 +467,17 @@ export function DashboardClient({
     );
   }
 
+  function resetQuoteIdentity() {
+    setCurrentQuoteId(null);
+    setQuoteClientName("");
+    setQuoteTitle("");
+    setQuoteDate(todayInputDate());
+    setQuoteImage(null);
+    setQuoteImageName("");
+    setQuoteMessage(null);
+    if (quoteImageInputRef.current) quoteImageInputRef.current.value = "";
+  }
+
   function resetCalculator() {
     setMargin(0);
     setVariables(blankVariables());
@@ -412,6 +485,7 @@ export function DashboardClient({
     setTargetPrice(0);
     setTargetOpen(false);
     setExampleActive(false);
+    resetQuoteIdentity();
   }
 
   function loadExample() {
@@ -421,6 +495,165 @@ export function DashboardClient({
     setTargetPrice(0);
     setTargetOpen(false);
     setExampleActive(true);
+    setCurrentQuoteId(null);
+    setQuoteMessage(null);
+  }
+
+  function readQuoteImage(file: File) {
+    setQuoteMessage(null);
+    if (!(["image/jpeg", "image/png", "image/webp"] as string[]).includes(file.type)) {
+      setQuoteMessage({ text: "Use uma imagem JPG, PNG ou WebP.", tone: "danger" });
+      return;
+    }
+    if (file.size > 900 * 1024) {
+      setQuoteMessage({ text: "A imagem deve ter no máximo 900 KB.", tone: "danger" });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") return;
+      setQuoteImage(reader.result);
+      setQuoteImageName(file.name);
+    };
+    reader.onerror = () => setQuoteMessage({ text: "Não foi possível ler a imagem.", tone: "danger" });
+    reader.readAsDataURL(file);
+  }
+
+  function quotePayload() {
+    return {
+      clientName: quoteClientName,
+      title: quoteTitle,
+      quoteDate,
+      imageData: quoteImage,
+      margin,
+      variables,
+      costs,
+      targetPrice: targetPrice || null
+    };
+  }
+
+  function summaryFromDetail(quote: QuoteDetail): QuoteSummary {
+    return {
+      id: quote.id,
+      clientName: quote.clientName,
+      title: quote.title,
+      quoteDate: quote.quoteDate,
+      finalPrice: quote.finalPrice,
+      totalCost: quote.totalCost,
+      margin: quote.margin,
+      updatedAt: quote.updatedAt,
+      hasImage: Boolean(quote.imageData)
+    };
+  }
+
+  async function saveQuote() {
+    if (savingQuote) return;
+    if (!quoteClientName.trim() || !quoteTitle.trim() || !quoteDate) {
+      setQuoteMessage({ text: "Informe o cliente, o título e a data do orçamento.", tone: "danger" });
+      return;
+    }
+    if (!hasPricingData || math.invalid) {
+      setQuoteMessage({ text: "Preencha os custos antes de gerar o orçamento.", tone: "danger" });
+      return;
+    }
+
+    setSavingQuote(true);
+    setQuoteMessage(null);
+    const response = await fetch(currentQuoteId ? `/api/quotes/${currentQuoteId}` : "/api/quotes", {
+      method: currentQuoteId ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(quotePayload())
+    });
+    const data = await response.json().catch(() => ({}));
+    setSavingQuote(false);
+
+    if (!response.ok || !data.quote) {
+      setQuoteMessage({ text: data.error || "Não foi possível salvar o orçamento.", tone: "danger" });
+      return;
+    }
+
+    const saved = data.quote as QuoteDetail;
+    const summary = summaryFromDetail(saved);
+    setCurrentQuoteId(saved.id);
+    setQuotes((current) => [summary, ...current.filter((quote) => quote.id !== saved.id)]);
+    setQuoteMessage({ text: currentQuoteId ? "Orçamento atualizado com sucesso." : "Orçamento gerado e salvo com sucesso.", tone: "success" });
+  }
+
+  async function fetchQuote(id: string) {
+    setLoadingQuoteId(id);
+    const response = await fetch(`/api/quotes/${id}`);
+    const data = await response.json().catch(() => ({}));
+    setLoadingQuoteId(null);
+    if (!response.ok || !data.quote) {
+      setQuoteMessage({ text: data.error || "Não foi possível abrir o orçamento.", tone: "danger" });
+      return null;
+    }
+    return data.quote as QuoteDetail;
+  }
+
+  async function previewQuote(id: string) {
+    const quote = await fetchQuote(id);
+    if (quote) setViewQuote(quote);
+  }
+
+  async function editQuote(id: string) {
+    const quote = await fetchQuote(id);
+    if (!quote) return;
+
+    setCurrentQuoteId(quote.id);
+    setQuoteClientName(quote.clientName);
+    setQuoteTitle(quote.title);
+    setQuoteDate(quote.quoteDate.slice(0, 10));
+    setQuoteImage(quote.imageData);
+    setQuoteImageName(quote.imageData ? "Imagem salva" : "");
+    setMargin(quote.margin);
+    setVariables(quote.variables.length ? quote.variables : blankVariables());
+    setCosts(
+      quote.costs.length
+        ? quote.costs.map((cost) =>
+            cost.category === "almoxarifado"
+              ? {
+                  id: cost.id,
+                  category: "material" as const,
+                  description: cost.stockItemName || cost.description,
+                  mode: "valor" as const,
+                  hours: 0,
+                  hourlyRate: 0,
+                  value: cost.calculatedValue
+                }
+              : {
+                  id: cost.id,
+                  category: cost.category,
+                  description: cost.description,
+                  mode: cost.mode,
+                  hours: cost.hours,
+                  hourlyRate: cost.hourlyRate,
+                  value: cost.value
+                }
+          )
+        : blankCosts()
+    );
+    setTargetPrice(quote.targetPrice || 0);
+    setTargetOpen(Boolean(quote.targetPrice));
+    setExampleActive(false);
+    setViewQuote(null);
+    setQuoteMessage({ text: "Orçamento aberto para edição.", tone: "success" });
+    setTab("calc");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function deleteQuote(id: string) {
+    if (!window.confirm("Excluir este orçamento permanentemente?")) return;
+    const response = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setQuoteMessage({ text: data.error || "Não foi possível excluir o orçamento.", tone: "danger" });
+      return;
+    }
+    setQuotes((current) => current.filter((quote) => quote.id !== id));
+    if (currentQuoteId === id) resetCalculator();
+    if (viewQuote?.id === id) setViewQuote(null);
   }
 
   function resetImporter() {
@@ -601,6 +834,11 @@ export function DashboardClient({
           <Calculator size={18} />
           Precificação
         </button>
+        <button className={tab === "quotes" ? "active" : ""} onClick={() => setTab("quotes")} type="button">
+          <FileText size={18} />
+          Orçamentos
+          <span>{quotes.length}</span>
+        </button>
         <button className={tab === "stock" ? "active" : ""} onClick={() => setTab("stock")} type="button">
           <Package size={18} />
           Almoxarifado
@@ -626,6 +864,91 @@ export function DashboardClient({
               </button>
             </div>
           </div>
+
+          <section className="quote-identity" aria-labelledby="quote-identity-title">
+            <div className="quote-identity-heading">
+              <div>
+                <FileText size={19} />
+                <div>
+                  <strong id="quote-identity-title">Identificação do orçamento</strong>
+                  <span>{currentQuoteId ? "Editando um orçamento salvo" : "Esses dados facilitam a busca no histórico"}</span>
+                </div>
+              </div>
+              {currentQuoteId ? (
+                <button className="btn ghost" type="button" onClick={resetCalculator}>
+                  <Plus size={17} />
+                  Novo orçamento
+                </button>
+              ) : null}
+            </div>
+            <div className="quote-fields">
+              <label>
+                <span>Cliente</span>
+                <input
+                  value={quoteClientName}
+                  maxLength={120}
+                  placeholder="Nome do cliente"
+                  onChange={(event) => setQuoteClientName(event.target.value)}
+                />
+              </label>
+              <label>
+                <span>Título do orçamento</span>
+                <input
+                  value={quoteTitle}
+                  maxLength={140}
+                  placeholder="Ex.: Identidade visual completa"
+                  onChange={(event) => setQuoteTitle(event.target.value)}
+                />
+              </label>
+              <label>
+                <span>Data</span>
+                <div className="date-input-wrap">
+                  <CalendarDays size={17} />
+                  <input type="date" value={quoteDate} onChange={(event) => setQuoteDate(event.target.value)} />
+                </div>
+              </label>
+              <div className="quote-image-field">
+                <span>Imagem de referência</span>
+                <input
+                  ref={quoteImageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) readQuoteImage(file);
+                  }}
+                />
+                <div className="quote-image-control">
+                  {quoteImage ? <img src={quoteImage} alt="Prévia do orçamento" /> : <FileImage size={20} />}
+                  <button className="btn ghost" type="button" onClick={() => quoteImageInputRef.current?.click()}>
+                    <ImagePlus size={16} />
+                    {quoteImage ? "Trocar" : "Adicionar"}
+                  </button>
+                  {quoteImage ? (
+                    <button
+                      className="icon-btn subtle"
+                      type="button"
+                      aria-label="Remover imagem"
+                      onClick={() => {
+                        setQuoteImage(null);
+                        setQuoteImageName("");
+                        if (quoteImageInputRef.current) quoteImageInputRef.current.value = "";
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  ) : null}
+                  <small>{quoteImageName || "Opcional · até 900 KB"}</small>
+                </div>
+              </div>
+            </div>
+            {quoteMessage && tab === "calc" ? (
+              <div className={`form-message ${quoteMessage.tone}`}>
+                {quoteMessage.tone === "success" ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+                {quoteMessage.text}
+              </div>
+            ) : null}
+          </section>
 
           <section className="workspace-grid">
             <div className="stack">
@@ -883,6 +1206,14 @@ export function DashboardClient({
               ) : null}
             </section>
 
+            <section className="quote-save-panel">
+              <button className="btn primary quote-save-btn" type="button" disabled={savingQuote || !hasPricingData || math.invalid} onClick={saveQuote}>
+                {savingQuote ? <Loader2 className="spin" size={18} /> : currentQuoteId ? <Save size={18} /> : <FileText size={18} />}
+                {savingQuote ? "Salvando..." : currentQuoteId ? "Atualizar orçamento" : "Gerar orçamento"}
+              </button>
+              <span>{currentQuoteId ? "As alterações substituirão a versão salva." : "O cálculo completo ficará disponível no histórico."}</span>
+            </section>
+
             <section className="panel compact">
               <button className="target-toggle" type="button" onClick={() => setTargetOpen((value) => !value)}>
                 <span>Preço-alvo</span>
@@ -918,6 +1249,87 @@ export function DashboardClient({
             </aside>
           </section>
         </div>
+      ) : tab === "quotes" ? (
+        <section className="quotes-view animate-in">
+          <div className="quotes-headline">
+            <div>
+              <PanelTitle icon={<FileText size={18} />} title="Orçamentos salvos" />
+              <p>Consulte ou retome qualquer cálculo sem perder os valores originais.</p>
+            </div>
+            <div className="quotes-headline-actions">
+              <div className="search-box">
+                <Search size={17} />
+                <input
+                  value={quoteSearch}
+                  onChange={(event) => setQuoteSearch(event.target.value)}
+                  placeholder="Buscar por cliente ou título"
+                />
+              </div>
+              <button
+                className="btn primary"
+                type="button"
+                onClick={() => {
+                  resetCalculator();
+                  setTab("calc");
+                }}
+              >
+                <Plus size={17} />
+                Novo orçamento
+              </button>
+            </div>
+          </div>
+
+          {quoteMessage ? (
+            <div className={`form-message ${quoteMessage.tone}`}>
+              {quoteMessage.tone === "success" ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+              {quoteMessage.text}
+            </div>
+          ) : null}
+
+          <div className="quote-list">
+            {visibleQuotes.map((quote) => (
+              <article className="quote-row" key={quote.id}>
+                <div className="quote-row-icon" aria-hidden="true">
+                  {quote.hasImage ? <FileImage size={20} /> : <FileText size={20} />}
+                </div>
+                <div className="quote-row-main">
+                  <strong>{quote.title}</strong>
+                  <span>{quote.clientName}</span>
+                </div>
+                <dl className="quote-row-metrics">
+                  <div>
+                    <dt>Data</dt>
+                    <dd>{formatStoredDate(quote.quoteDate)}</dd>
+                  </div>
+                  <div>
+                    <dt>Custo</dt>
+                    <dd>{currency(quote.totalCost)}</dd>
+                  </div>
+                  <div>
+                    <dt>Valor final</dt>
+                    <dd>{currency(quote.finalPrice)}</dd>
+                  </div>
+                </dl>
+                <div className="quote-row-actions">
+                  <button className="icon-btn" type="button" onClick={() => void previewQuote(quote.id)} aria-label="Visualizar orçamento" title="Visualizar">
+                    {loadingQuoteId === quote.id ? <span className="mini-loader" /> : <Eye size={17} />}
+                  </button>
+                  <button className="icon-btn" type="button" onClick={() => void editQuote(quote.id)} aria-label="Editar orçamento" title="Editar">
+                    <Pencil size={17} />
+                  </button>
+                  <button className="icon-btn subtle" type="button" onClick={() => void deleteQuote(quote.id)} aria-label="Excluir orçamento" title="Excluir">
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+          {!visibleQuotes.length ? (
+            <div className="empty-state">
+              {quoteSearch ? "Nenhum orçamento corresponde à pesquisa." : "Você ainda não salvou nenhum orçamento."}
+            </div>
+          ) : null}
+        </section>
       ) : (
         <section className="panel animate-in">
           <div className="stock-headline">
@@ -1130,6 +1542,81 @@ export function DashboardClient({
         </section>
       )}
 
+      <ModalShell open={Boolean(viewQuote)} onClose={() => setViewQuote(null)} titleId="quote-preview-title" size="wide">
+        {viewQuote ? (
+          <div className="quote-preview">
+            <header className="quote-preview-header">
+              <div>
+                <span>Orçamento · {formatStoredDate(viewQuote.quoteDate)}</span>
+                <h2 id="quote-preview-title">{viewQuote.title}</h2>
+                <p>{viewQuote.clientName}</p>
+              </div>
+              {viewQuote.imageData ? <img src={viewQuote.imageData} alt={`Referência de ${viewQuote.title}`} /> : null}
+            </header>
+
+            <div className="quote-preview-summary">
+              <div>
+                <span>Custos diretos</span>
+                <strong>{currency(viewQuote.totalCost)}</strong>
+              </div>
+              <div>
+                <span>Variáveis</span>
+                <strong>{currency(viewQuote.variableAmount)} · {pct(viewQuote.variablePct)}</strong>
+              </div>
+              <div>
+                <span>Lucro</span>
+                <strong>{currency(viewQuote.profit)} · {pct(viewQuote.margin)}</strong>
+              </div>
+              <div className="quote-preview-total">
+                <span>Valor final</span>
+                <strong>{currency(viewQuote.finalPrice)}</strong>
+              </div>
+            </div>
+
+            <section className="quote-preview-items">
+              <h3>Itens do orçamento</h3>
+              <div className="quote-preview-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Categoria</th>
+                      <th>Descrição</th>
+                      <th>Composição</th>
+                      <th>Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {viewQuote.costs.map((cost) => (
+                      <tr key={cost.id}>
+                        <td>{categories.find((category) => category.value === cost.category)?.label || "Outro"}</td>
+                        <td>{cost.stockItemName || cost.description || "Sem descrição"}</td>
+                        <td>
+                          {cost.category === "almoxarifado"
+                            ? `${cost.quantityUsed || 0} ${cost.stockBaseUnit || "un"}`
+                            : cost.mode === "horas"
+                              ? `${cost.hours} h × ${currency(cost.hourlyRate)}`
+                              : "Valor direto"}
+                        </td>
+                        <td>{currency(cost.calculatedValue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <footer className="quote-preview-actions">
+              <button className="btn ghost" type="button" onClick={() => setViewQuote(null)}>
+                Fechar
+              </button>
+              <button className="btn primary" type="button" onClick={() => void editQuote(viewQuote.id)}>
+                <Pencil size={17} />
+                Abrir na calculadora
+              </button>
+            </footer>
+          </div>
+        ) : null}
+      </ModalShell>
       <FinancialGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       <TutorialModal open={tutorialOpen} url={tutorialUrl} onClose={() => setTutorialOpen(false)} />
       <TutorialPromptModal

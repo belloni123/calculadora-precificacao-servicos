@@ -5,6 +5,7 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { db } from "@/lib/db";
 import { hasActiveAccess, requireUser } from "@/lib/auth";
+import { quoteSummary } from "@/lib/quote-data";
 import { getSettings, publicSettings } from "@/lib/settings";
 
 export default async function DashboardPage() {
@@ -44,6 +45,11 @@ export default async function DashboardPage() {
         orderBy: [{ name: "asc" }]
       })
     : [];
+  const quotes = await db.serviceQuote.findMany({
+    where: { userId: user.id },
+    orderBy: [{ quoteDate: "desc" }, { updatedAt: "desc" }],
+    take: 100
+  });
 
   return (
     <DashboardClient
@@ -62,6 +68,7 @@ export default async function DashboardPage() {
         packageQuantity: item.packageQuantity,
         packagePrice: item.packagePrice
       }))}
+      initialQuotes={quotes.map(quoteSummary)}
       supportWhatsapp={settings.supportWhatsapp}
       tutorialUrl={settings.tutorialUrl}
       tutorialPromptSeenAt={user.tutorialPromptSeenAt?.toISOString() || null}
