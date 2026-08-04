@@ -107,6 +107,10 @@ model ServiceQuote {
   margin         Float
   variablePct    Float
   totalCost      Float
+  grossPrice     Float    @default(0)
+  discountType   String   @default("NONE")
+  discountValue  Float    @default(0)
+  discountAmount Float    @default(0)
   variableAmount Float
   profit         Float
   finalPrice     Float

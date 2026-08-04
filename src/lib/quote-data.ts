@@ -49,6 +49,8 @@ export const quoteInputSchema = z.object({
   margin: z.number().min(0).max(99),
   variables: z.array(variableSchema).max(30),
   costs: z.array(costSchema).min(1).max(100),
+  discountType: z.enum(["NONE", "PERCENTAGE", "FIXED"]).default("NONE"),
+  discountValue: z.number().min(0).max(1000000000).default(0),
   targetPrice: z.number().min(0).max(1000000000).optional().nullable()
 });
 
@@ -126,9 +128,24 @@ export async function prepareQuoteData(user: CurrentUser, input: QuoteInput) {
   const totalCost = roundMoney(costs.reduce((sum, cost) => sum + cost.calculatedValue, 0));
   if (totalCost <= 0) throw new QuoteDataError("Informe pelo menos um custo maior que zero.");
 
-  const finalPrice = roundMoney(totalCost / denominator);
+  const grossPrice = roundMoney(totalCost / denominator);
+  if (input.discountType === "PERCENTAGE" && input.discountValue > 100) {
+    throw new QuoteDataError("O desconto percentual não pode ser maior que 100%.");
+  }
+  if (input.discountType === "FIXED" && input.discountValue > grossPrice) {
+    throw new QuoteDataError("O desconto fixo não pode ser maior que o preço bruto.");
+  }
+
+  const discountAmount = roundMoney(
+    input.discountType === "PERCENTAGE"
+      ? grossPrice * (input.discountValue / 100)
+      : input.discountType === "FIXED"
+        ? input.discountValue
+        : 0
+  );
+  const finalPrice = roundMoney(Math.max(grossPrice - discountAmount, 0));
   const variableAmount = roundMoney(finalPrice * (variablePct / 100));
-  const profit = roundMoney(finalPrice * (input.margin / 100));
+  const profit = roundMoney(finalPrice - totalCost - variableAmount);
 
   return {
     clientName: input.clientName,
@@ -138,6 +155,10 @@ export async function prepareQuoteData(user: CurrentUser, input: QuoteInput) {
     margin: input.margin,
     variablePct,
     totalCost,
+    grossPrice,
+    discountType: input.discountValue > 0 ? input.discountType : "NONE",
+    discountValue: input.discountValue > 0 ? input.discountValue : 0,
+    discountAmount,
     variableAmount,
     profit,
     finalPrice,
@@ -156,12 +177,18 @@ function safeJson<T>(value: string, fallback: T): T {
 }
 
 export function quoteSummary(quote: ServiceQuote) {
+  const discountType: "NONE" | "PERCENTAGE" | "FIXED" =
+    quote.discountType === "PERCENTAGE" || quote.discountType === "FIXED" ? quote.discountType : "NONE";
   return {
     id: quote.id,
     clientName: quote.clientName,
     title: quote.title,
     quoteDate: quote.quoteDate.toISOString(),
     finalPrice: quote.finalPrice,
+    grossPrice: quote.grossPrice || quote.finalPrice,
+    discountType,
+    discountValue: quote.discountValue,
+    discountAmount: quote.discountAmount,
     totalCost: quote.totalCost,
     margin: quote.margin,
     updatedAt: quote.updatedAt.toISOString(),
