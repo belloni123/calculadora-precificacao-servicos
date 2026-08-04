@@ -73,6 +73,7 @@ model User {
   updatedAt          DateTime   @updatedAt
 
   passwordResetTokens PasswordResetToken[]
+  quotes              ServiceQuote[]
 
   @@index([tenantId])
   @@index([role])
@@ -93,6 +94,30 @@ model StockItem {
   updatedAt       DateTime @updatedAt
 
   @@index([tenantId])
+}
+
+model ServiceQuote {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientName     String
+  title          String
+  quoteDate      DateTime
+  imageData      String?
+  margin         Float
+  variablePct    Float
+  totalCost      Float
+  variableAmount Float
+  profit         Float
+  finalPrice     Float
+  targetPrice    Float?
+  variablesJson  String
+  costsJson      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, quoteDate])
+  @@index([userId, updatedAt])
 }
 
 model AppSetting {
