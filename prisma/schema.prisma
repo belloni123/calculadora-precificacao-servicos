@@ -102,6 +102,7 @@ model ServiceQuote {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   clientName     String
   title          String
+  description    String   @default("")
   quoteDate      DateTime
   imageData      String?
   margin         Float

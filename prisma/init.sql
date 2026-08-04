@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS "ServiceQuote" (
   "userId" TEXT NOT NULL,
   "clientName" TEXT NOT NULL,
   "title" TEXT NOT NULL,
+  "description" TEXT NOT NULL DEFAULT '',
   "quoteDate" DATETIME NOT NULL,
   "imageData" TEXT,
   "margin" REAL NOT NULL,

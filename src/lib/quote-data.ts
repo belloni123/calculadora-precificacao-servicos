@@ -44,6 +44,7 @@ const imageSchema = z
 export const quoteInputSchema = z.object({
   clientName: z.string().trim().min(2).max(120),
   title: z.string().trim().min(2).max(140),
+  description: z.string().trim().max(1000).optional().nullable(),
   quoteDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   imageData: imageSchema,
   margin: z.number().min(0).max(99),
@@ -150,6 +151,7 @@ export async function prepareQuoteData(user: CurrentUser, input: QuoteInput) {
   return {
     clientName: input.clientName,
     title: input.title,
+    description: input.description?.trim() || "",
     quoteDate: parseQuoteDate(input.quoteDate),
     imageData: input.imageData || null,
     margin: input.margin,
@@ -183,6 +185,7 @@ export function quoteSummary(quote: ServiceQuote) {
     id: quote.id,
     clientName: quote.clientName,
     title: quote.title,
+    description: quote.description,
     quoteDate: quote.quoteDate.toISOString(),
     finalPrice: quote.finalPrice,
     grossPrice: quote.grossPrice || quote.finalPrice,

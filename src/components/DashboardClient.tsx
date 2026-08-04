@@ -104,6 +104,7 @@ type QuoteSummary = {
 };
 
 type QuoteDetail = QuoteSummary & {
+  description: string;
   imageData: string | null;
   variablePct: number;
   variableAmount: number;
@@ -359,6 +360,7 @@ export function DashboardClient({
   const [currentQuoteId, setCurrentQuoteId] = useState<string | null>(null);
   const [quoteClientName, setQuoteClientName] = useState("");
   const [quoteTitle, setQuoteTitle] = useState("");
+  const [quoteDescription, setQuoteDescription] = useState("");
   const [quoteDate, setQuoteDate] = useState(todayInputDate);
   const [quoteImage, setQuoteImage] = useState<string | null>(null);
   const [quoteImageName, setQuoteImageName] = useState("");
@@ -495,6 +497,7 @@ export function DashboardClient({
     setCurrentQuoteId(null);
     setQuoteClientName("");
     setQuoteTitle("");
+    setQuoteDescription("");
     setQuoteDate(todayInputDate());
     setQuoteImage(null);
     setQuoteImageName("");
@@ -552,6 +555,7 @@ export function DashboardClient({
     return {
       clientName: quoteClientName,
       title: quoteTitle,
+      description: quoteDescription,
       quoteDate,
       imageData: quoteImage,
       margin,
@@ -645,6 +649,7 @@ export function DashboardClient({
     setCurrentQuoteId(quote.id);
     setQuoteClientName(quote.clientName);
     setQuoteTitle(quote.title);
+    setQuoteDescription(quote.description || "");
     setQuoteDate(quote.quoteDate.slice(0, 10));
     setQuoteImage(quote.imageData);
     setQuoteImageName(quote.imageData ? "Imagem salva" : "");
@@ -985,6 +990,17 @@ export function DashboardClient({
                 </div>
               </div>
             </div>
+            <label className="quote-description-field">
+              <span>Descrição do orçamento</span>
+              <textarea
+                value={quoteDescription}
+                maxLength={1000}
+                rows={3}
+                placeholder="Descreva o escopo, entregáveis ou observações importantes desta cotação."
+                onChange={(event) => setQuoteDescription(event.target.value)}
+              />
+              <small>{quoteDescription.length}/1.000 caracteres</small>
+            </label>
             {quoteMessage && tab === "calc" ? (
               <div className={`form-message ${quoteMessage.tone}`}>
                 {quoteMessage.tone === "success" ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
@@ -1664,6 +1680,13 @@ export function DashboardClient({
               </div>
               {viewQuote.imageData ? <img src={viewQuote.imageData} alt={`Referência de ${viewQuote.title}`} /> : null}
             </header>
+
+            {viewQuote.description ? (
+              <section className="quote-preview-description">
+                <span>Descrição do orçamento</span>
+                <p>{viewQuote.description}</p>
+              </section>
+            ) : null}
 
             <div className="quote-preview-summary">
               <div>
