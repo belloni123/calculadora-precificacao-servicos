@@ -31,6 +31,9 @@ async function main() {
   if (!quoteColumnNames.has("grossPrice")) {
     await prisma.$executeRawUnsafe('ALTER TABLE "ServiceQuote" ADD COLUMN "grossPrice" REAL NOT NULL DEFAULT 0');
   }
+  if (!quoteColumnNames.has("description")) {
+    await prisma.$executeRawUnsafe('ALTER TABLE "ServiceQuote" ADD COLUMN "description" TEXT NOT NULL DEFAULT \'\'');
+  }
   if (!quoteColumnNames.has("discountType")) {
     await prisma.$executeRawUnsafe('ALTER TABLE "ServiceQuote" ADD COLUMN "discountType" TEXT NOT NULL DEFAULT \'NONE\'');
   }

@@ -36,6 +36,7 @@ O lucro e a margem real serão recalculados sobre o valor final cobrado. Assim, 
 
 - Nome do cliente: obrigatório, entre 2 e 120 caracteres.
 - Título do orçamento: obrigatório, entre 2 e 140 caracteres.
+- Descrição do orçamento: opcional, até 1.000 caracteres, para escopo, observações ou entregáveis.
 - Data da cotação: obrigatória.
 - Imagem de referência: opcional, JPG, PNG ou WebP, até 900 KB.
 
@@ -64,7 +65,7 @@ O lucro e a margem real serão recalculados sobre o valor final cobrado. Assim, 
 
 ## Fluxo do usuário
 
-1. O usuário informa cliente, título, data e imagem opcional.
+1. O usuário informa cliente, título, descrição, data e imagem opcional.
 2. Configura margem, variáveis e custos do serviço.
 3. O sistema calcula e apresenta o preço bruto sugerido.
 4. O usuário escolhe desconto percentual ou fixo e informa o valor.

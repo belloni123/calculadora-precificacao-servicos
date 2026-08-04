@@ -65,7 +65,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -74,7 +75,8 @@ button {
 }
 
 input,
-select {
+select,
+textarea {
   min-width: 0;
   width: 100%;
   height: 46px;
@@ -92,7 +94,8 @@ select {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   border-color: var(--gold);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 18%, transparent);
 }
@@ -799,6 +802,31 @@ code {
   font-size: 11px;
   font-weight: 900;
   text-transform: uppercase;
+}
+
+.quote-description-field {
+  display: grid;
+  gap: 7px;
+}
+
+.quote-description-field > span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.quote-description-field textarea {
+  min-height: 78px;
+  resize: vertical;
+  padding: 12px 14px;
+  line-height: 1.45;
+}
+
+.quote-description-field small {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
 }
 
 .date-input-wrap {
@@ -1921,6 +1949,28 @@ input[type="range"] {
   flex: 0 0 auto;
   border-radius: var(--radius);
   object-fit: cover;
+}
+
+.quote-preview-description {
+  border-left: 3px solid var(--gold);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface-2);
+  padding: 12px 14px;
+}
+
+.quote-preview-description span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.quote-preview-description p {
+  margin: 5px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
 .quote-preview-summary {
