@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  BadgePercent,
   BookOpen,
   CalendarDays,
   Calculator,
@@ -84,11 +85,17 @@ type ImportMapping = Record<ImportField, string>;
 
 type SpreadsheetCell = string | number | boolean | Date | null;
 
+type DiscountType = "NONE" | "PERCENTAGE" | "FIXED";
+
 type QuoteSummary = {
   id: string;
   clientName: string;
   title: string;
   quoteDate: string;
+  grossPrice: number;
+  discountType: DiscountType;
+  discountValue: number;
+  discountAmount: number;
   finalPrice: number;
   totalCost: number;
   margin: number;
@@ -337,6 +344,8 @@ export function DashboardClient({
   const hasTutorial = Boolean(youtubeVideoId(tutorialUrl));
   const [tutorialPromptOpen, setTutorialPromptOpen] = useState(hasTutorial && !tutorialPromptSeenAt);
   const [margin, setMargin] = useState(0);
+  const [discountType, setDiscountType] = useState<Exclude<DiscountType, "NONE">>("PERCENTAGE");
+  const [discountValue, setDiscountValue] = useState(0);
   const [targetOpen, setTargetOpen] = useState(false);
   const [targetPrice, setTargetPrice] = useState(0);
   const [exampleActive, setExampleActive] = useState(false);
@@ -373,9 +382,20 @@ export function DashboardClient({
     const denominator = 1 - (margin + variablePct) / 100;
     const invalid = denominator <= 0;
     const price = invalid ? 0 : totalCost / denominator;
-    const profit = price * (margin / 100);
-    const variableAmount = price * (variablePct / 100);
-    const costPct = price ? (totalCost / price) * 100 : 0;
+    const discountInvalid =
+      discountValue < 0 ||
+      (discountType === "PERCENTAGE" && discountValue > 100) ||
+      (discountType === "FIXED" && discountValue > price);
+    const discountAmount = discountInvalid
+      ? 0
+      : discountType === "PERCENTAGE"
+        ? price * (discountValue / 100)
+        : discountValue;
+    const finalPrice = Math.max(price - discountAmount, 0);
+    const variableAmount = finalPrice * (variablePct / 100);
+    const profit = finalPrice - totalCost - variableAmount;
+    const effectiveMargin = finalPrice > 0 ? (profit / finalPrice) * 100 : 0;
+    const costPct = finalPrice ? (totalCost / finalPrice) * 100 : 0;
     const targetBudget = targetPrice * (1 - variablePct / 100);
     const targetBalance = targetBudget - totalCost;
     const realMargin = targetPrice > 0 ? (1 - variablePct / 100 - totalCost / targetPrice) * 100 : 0;
@@ -385,15 +405,19 @@ export function DashboardClient({
       totalCost,
       denominator,
       invalid,
+      discountInvalid,
       price,
+      discountAmount,
+      finalPrice,
       profit,
+      effectiveMargin,
       variableAmount,
       costPct,
       targetBudget,
       targetBalance,
       realMargin
     };
-  }, [costs, margin, stock, targetPrice, variables]);
+  }, [costs, discountType, discountValue, margin, stock, targetPrice, variables]);
   const hasPricingData = math.totalCost > 0;
 
   const importPreview = useMemo(() => {
@@ -480,6 +504,8 @@ export function DashboardClient({
 
   function resetCalculator() {
     setMargin(0);
+    setDiscountType("PERCENTAGE");
+    setDiscountValue(0);
     setVariables(blankVariables());
     setCosts(blankCosts());
     setTargetPrice(0);
@@ -490,6 +516,8 @@ export function DashboardClient({
 
   function loadExample() {
     setMargin(30);
+    setDiscountType("PERCENTAGE");
+    setDiscountValue(0);
     setVariables(exampleVariables());
     setCosts(exampleCosts());
     setTargetPrice(0);
@@ -529,6 +557,8 @@ export function DashboardClient({
       margin,
       variables,
       costs,
+      discountType: discountValue > 0 ? discountType : "NONE",
+      discountValue,
       targetPrice: targetPrice || null
     };
   }
@@ -539,6 +569,10 @@ export function DashboardClient({
       clientName: quote.clientName,
       title: quote.title,
       quoteDate: quote.quoteDate,
+      grossPrice: quote.grossPrice,
+      discountType: quote.discountType,
+      discountValue: quote.discountValue,
+      discountAmount: quote.discountAmount,
       finalPrice: quote.finalPrice,
       totalCost: quote.totalCost,
       margin: quote.margin,
@@ -555,6 +589,13 @@ export function DashboardClient({
     }
     if (!hasPricingData || math.invalid) {
       setQuoteMessage({ text: "Preencha os custos antes de gerar o orçamento.", tone: "danger" });
+      return;
+    }
+    if (math.discountInvalid) {
+      setQuoteMessage({
+        text: discountType === "FIXED" ? "O desconto não pode superar o preço bruto." : "O desconto percentual não pode superar 100%.",
+        tone: "danger"
+      });
       return;
     }
 
@@ -608,6 +649,8 @@ export function DashboardClient({
     setQuoteImage(quote.imageData);
     setQuoteImageName(quote.imageData ? "Imagem salva" : "");
     setMargin(quote.margin);
+    setDiscountType(quote.discountType === "FIXED" ? "FIXED" : "PERCENTAGE");
+    setDiscountValue(quote.discountValue || 0);
     setVariables(quote.variables.length ? quote.variables : blankVariables());
     setCosts(
       quote.costs.length
@@ -1169,22 +1212,86 @@ export function DashboardClient({
               <div className="alert danger">Margem + variáveis somam {pct(margin + math.variablePct)}. Reduza algum percentual para calcular.</div>
             ) : null}
 
+            <section className="panel compact discount-panel">
+              <div className="discount-heading">
+                <div>
+                  <BadgePercent size={18} />
+                  <strong>Desconto</strong>
+                </div>
+                <span>Opcional</span>
+              </div>
+              <div className="discount-type-switch" role="group" aria-label="Tipo de desconto">
+                <button
+                  className={discountType === "PERCENTAGE" ? "active" : ""}
+                  type="button"
+                  onClick={() => setDiscountType("PERCENTAGE")}
+                >
+                  Percentual
+                </button>
+                <button
+                  className={discountType === "FIXED" ? "active" : ""}
+                  type="button"
+                  onClick={() => setDiscountType("FIXED")}
+                >
+                  Valor fixo
+                </button>
+              </div>
+              <label className="discount-input">
+                <span>{discountType === "PERCENTAGE" ? "%" : "R$"}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={discountType === "PERCENTAGE" ? 100 : undefined}
+                  step={discountType === "PERCENTAGE" ? 0.5 : 1}
+                  value={discountValue || ""}
+                  placeholder="0"
+                  onChange={(event) => setDiscountValue(Number(event.target.value))}
+                />
+              </label>
+              {hasPricingData && discountValue > 0 ? (
+                <div className="discount-summary">
+                  <span>Preço bruto {currency(math.price)}</span>
+                  <strong>- {currency(math.discountAmount)}</strong>
+                </div>
+              ) : null}
+              {math.discountInvalid ? (
+                <div className="inline-error">
+                  <AlertCircle size={15} />
+                  {discountType === "FIXED" ? "O desconto supera o preço bruto." : "O limite é 100%."}
+                </div>
+              ) : null}
+            </section>
+
             <section className="result-card">
-              <span>Preço sugerido</span>
-              <strong>{math.invalid || !hasPricingData ? "--" : currency(math.price)}</strong>
+              <span>{discountValue > 0 ? "Valor final do orçamento" : "Preço sugerido"}</span>
+              <strong>{math.invalid || math.discountInvalid || !hasPricingData ? "--" : currency(math.finalPrice)}</strong>
               <p>
-                {hasPricingData
-                  ? `Custo direto ${currency(math.totalCost)} dividido por ${pct(Math.max(math.denominator * 100, 0))} de espaço disponível.`
+                {hasPricingData && discountValue > 0 && !math.discountInvalid
+                  ? `Preço bruto de ${currency(math.price)} com desconto de ${currency(math.discountAmount)}.`
+                  : hasPricingData
+                    ? `Custo direto ${currency(math.totalCost)} dividido por ${pct(Math.max(math.denominator * 100, 0))} de espaço disponível.`
                   : "Preencha os custos do serviço para ver uma sugestão de preço."}
               </p>
-              {hasPricingData ? (
+              {hasPricingData && !math.discountInvalid ? (
                 <>
                   <div className="bar">
                     <i style={{ width: `${Math.min(math.costPct, 100)}%` }} />
                     <b style={{ width: `${Math.min(math.variablePct, 100)}%` }} />
-                    <em style={{ width: `${Math.min(margin, 100)}%` }} />
+                    <em style={{ width: `${Math.min(Math.max(math.effectiveMargin, 0), 100)}%` }} />
                   </div>
                   <dl className="breakdown">
+                    {discountValue > 0 ? (
+                      <>
+                        <div>
+                          <dt>Preço bruto</dt>
+                          <dd>{currency(math.price)}</dd>
+                        </div>
+                        <div>
+                          <dt>Desconto</dt>
+                          <dd>- {currency(math.discountAmount)}</dd>
+                        </div>
+                      </>
+                    ) : null}
                     <div>
                       <dt>Custos</dt>
                       <dd>{currency(math.totalCost)}</dd>
@@ -1196,9 +1303,9 @@ export function DashboardClient({
                       </dd>
                     </div>
                     <div>
-                      <dt>Lucro</dt>
-                      <dd>
-                        {currency(math.profit)} · {pct(margin)}
+                      <dt>Lucro real</dt>
+                      <dd className={math.profit >= 0 ? "" : "negative"}>
+                        {currency(math.profit)} · {pct(math.effectiveMargin)}
                       </dd>
                     </div>
                   </dl>
@@ -1207,7 +1314,7 @@ export function DashboardClient({
             </section>
 
             <section className="quote-save-panel">
-              <button className="btn primary quote-save-btn" type="button" disabled={savingQuote || !hasPricingData || math.invalid} onClick={saveQuote}>
+              <button className="btn primary quote-save-btn" type="button" disabled={savingQuote || !hasPricingData || math.invalid || math.discountInvalid} onClick={saveQuote}>
                 {savingQuote ? <Loader2 className="spin" size={18} /> : currentQuoteId ? <Save size={18} /> : <FileText size={18} />}
                 {savingQuote ? "Salvando..." : currentQuoteId ? "Atualizar orçamento" : "Gerar orçamento"}
               </button>
@@ -1302,8 +1409,12 @@ export function DashboardClient({
                     <dd>{formatStoredDate(quote.quoteDate)}</dd>
                   </div>
                   <div>
-                    <dt>Custo</dt>
-                    <dd>{currency(quote.totalCost)}</dd>
+                    <dt>Preço bruto</dt>
+                    <dd>{currency(quote.grossPrice)}</dd>
+                  </div>
+                  <div>
+                    <dt>Desconto</dt>
+                    <dd>{quote.discountAmount > 0 ? `- ${currency(quote.discountAmount)}` : "Sem desconto"}</dd>
                   </div>
                   <div>
                     <dt>Valor final</dt>
@@ -1556,6 +1667,17 @@ export function DashboardClient({
 
             <div className="quote-preview-summary">
               <div>
+                <span>Preço bruto</span>
+                <strong>{currency(viewQuote.grossPrice)}</strong>
+              </div>
+              <div>
+                <span>
+                  Desconto
+                  {viewQuote.discountType === "PERCENTAGE" ? ` · ${pct(viewQuote.discountValue)}` : ""}
+                </span>
+                <strong>{viewQuote.discountAmount > 0 ? `- ${currency(viewQuote.discountAmount)}` : "Sem desconto"}</strong>
+              </div>
+              <div>
                 <span>Custos diretos</span>
                 <strong>{currency(viewQuote.totalCost)}</strong>
               </div>
@@ -1564,8 +1686,10 @@ export function DashboardClient({
                 <strong>{currency(viewQuote.variableAmount)} · {pct(viewQuote.variablePct)}</strong>
               </div>
               <div>
-                <span>Lucro</span>
-                <strong>{currency(viewQuote.profit)} · {pct(viewQuote.margin)}</strong>
+                <span>Lucro real</span>
+                <strong className={viewQuote.profit >= 0 ? "" : "negative"}>
+                  {currency(viewQuote.profit)} · {pct(viewQuote.finalPrice > 0 ? (viewQuote.profit / viewQuote.finalPrice) * 100 : 0)}
+                </strong>
               </div>
               <div className="quote-preview-total">
                 <span>Valor final</span>
