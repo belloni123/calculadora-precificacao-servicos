@@ -1,0 +1,126 @@
+export const marketplaceSlugs = ["shopee", "tiktok-shop", "mercado-livre", "amazon", "magalu", "personalizado"] as const;
+
+export type MarketplaceSlug = (typeof marketplaceSlugs)[number];
+export type CalculatorMode = "analyze" | "target";
+export type TargetKind = "margin" | "profit";
+export type AmazonPlan = "individual" | "professional";
+export type MagaluPasMode = "none" | "anticipated" | "installments";
+export type MercadoLivreListing = "classic" | "premium";
+export type ShopeeSellerType = "cnpj" | "cpf";
+export type AmazonLogisticsMode = "own" | "dba" | "fba" | "fba-onsite";
+export type MagaluLogisticsMode = "magalu-entregas" | "own" | "fulfillment";
+
+export type MarketplaceFormState = {
+  marketplace: MarketplaceSlug;
+  mode: CalculatorMode;
+  targetKind: TargetKind;
+  priceCents: number;
+  targetMarginBps: number;
+  targetProfitCents: number;
+  unitCostCents: number;
+  quantity: number;
+  taxesBps: number;
+  sellerDiscountCents: number;
+  sellerDiscountBps: number;
+  platformDiscountCents: number;
+  adsBps: number;
+  affiliateBps: number;
+  logisticsCents: number;
+  packagingCents: number;
+  refundReserveBps: number;
+  otherFixedCents: number;
+  otherBps: number;
+  financingBps: number;
+  monthlyPlatformCents: number;
+  monthlyVolume: number;
+  storageCents: number;
+  collectionCents: number;
+  pickingCents: number;
+  preparationCents: number;
+  notes: string;
+  campaignBps: number;
+  shopeeSellerType: ShopeeSellerType;
+  shopeeCpfSeller: boolean;
+  tiktokShippingProgram: boolean;
+  tiktokNewSeller: boolean;
+  tiktokRemainingWaiverCents: number;
+  mercadoLivreListing: MercadoLivreListing;
+  commissionBps: number;
+  fixedFeeCents: number;
+  fixedOrderFeeCents: number;
+  commissionMinimumCents: number;
+  commissionCapCents: number;
+  additionalFeeBps: number;
+  operationalFeeCents: number;
+  manualShippingCents: number;
+  lengthCm: number;
+  widthCm: number;
+  heightCm: number;
+  weightKg: number;
+  mercadoLivreLogisticsMode: "mercado-envios" | "flex" | "full" | "own" | "other";
+  amazonPlan: AmazonPlan;
+  amazonCategory: string;
+  amazonMonthlyVolume: number;
+  amazonProfessionalPromo: boolean;
+  amazonInterestFree: boolean;
+  amazonLogisticsMode: AmazonLogisticsMode;
+  magaluNewSeller: boolean;
+  magaluNewSellerEligible: boolean;
+  magaluPromotionStart: string;
+  referenceDate: string;
+  magaluPromotionRevenueCents: number;
+  magaluPas: MagaluPasMode;
+  magaluPasEligible: boolean;
+  magaluLogisticsMode: MagaluLogisticsMode;
+  customName: string;
+  customTierEnabled: boolean;
+  customTierThresholdCents: number;
+  customTierBelowBps: number;
+  customTierAboveBps: number;
+  customTierBelowFixedCents: number;
+  customTierAboveFixedCents: number;
+};
+
+export type FeeLine = {
+  key: string;
+  label: string;
+  cents: number;
+  kind: "marketplace" | "cost" | "tax" | "marketing" | "logistics" | "reserve";
+};
+
+export type StrategyResult = {
+  fees: FeeLine[];
+  bandLabel: string;
+  insights: string[];
+  warnings: string[];
+};
+
+export type CalculationResult = {
+  marketplace: MarketplaceSlug;
+  unitPriceCents: number;
+  effectiveUnitPriceCents: number;
+  grossRevenueCents: number;
+  sellerDiscountCents: number;
+  revenueCents: number;
+  commissionBaseCents: number;
+  fees: FeeLine[];
+  totalFeesCents: number;
+  totalCostsCents: number;
+  marketplaceFeesCents: number;
+  sellerReceivedCents: number;
+  profitCents: number;
+  marginBps: number;
+  markupBps: number;
+  effectiveMarketplaceBps: number;
+  bandLabel: string;
+  breakEven: boolean;
+  warnings: string[];
+  insights: string[];
+};
+
+export type MarketplaceStrategy = {
+  slug: MarketplaceSlug;
+  label: string;
+  thresholdsCents(state: MarketplaceFormState): number[];
+  calculate(state: MarketplaceFormState, effectiveUnitPriceCents: number): StrategyResult;
+};

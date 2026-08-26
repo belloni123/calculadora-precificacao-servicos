@@ -33,11 +33,13 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { FinancialGuideModal } from "@/components/FinancialGuideModal";
+import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { ModalShell } from "@/components/ModalShell";
 import { SupportButton } from "@/components/SupportButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TutorialModal, TutorialPromptModal } from "@/components/TutorialModal";
 import { formatStoredDate } from "@/lib/date-format";
+import { featureFlags } from "@/lib/feature-flags";
 import { youtubeVideoId } from "@/lib/youtube";
 
 type StockItem = {
@@ -342,7 +344,7 @@ export function DashboardClient({
   const [tab, setTab] = useState<"calc" | "quotes" | "stock">("calc");
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const hasTutorial = Boolean(youtubeVideoId(tutorialUrl));
+  const hasTutorial = featureFlags.showTutorialButton && Boolean(youtubeVideoId(tutorialUrl));
   const [tutorialPromptOpen, setTutorialPromptOpen] = useState(hasTutorial && !tutorialPromptSeenAt);
   const [margin, setMargin] = useState(0);
   const [discountType, setDiscountType] = useState<Exclude<DiscountType, "NONE">>("PERCENTAGE");
@@ -848,7 +850,10 @@ export function DashboardClient({
     <main className="app-shell">
       <header className="app-header">
         <div className="header-brand">
-          <BrandLogo />
+          <div className="header-brand-row">
+            <BrandLogo />
+            <MarketplaceLink />
+          </div>
           <span className="subtle-text">
             {user.tenantName} {user.accessEndsAt ? `· acesso até ${formatStoredDate(user.accessEndsAt)}` : ""}
           </span>

@@ -1,22 +1,26 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("light");
+function subscribeTheme(callback: () => void) {
+  window.addEventListener("b16-theme-change", callback);
+  return () => window.removeEventListener("b16-theme-change", callback);
+}
 
-  useEffect(() => {
-    const current = (document.documentElement.dataset.theme as Theme | undefined) || "light";
-    setTheme(current);
-  }, []);
+function currentTheme(): Theme {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+export function ThemeToggle() {
+  const theme = useSyncExternalStore(subscribeTheme, currentTheme, () => "light");
 
   function applyTheme(next: Theme) {
-    setTheme(next);
     document.documentElement.dataset.theme = next;
     localStorage.setItem("b16-theme", next);
+    window.dispatchEvent(new Event("b16-theme-change"));
   }
 
   return (
