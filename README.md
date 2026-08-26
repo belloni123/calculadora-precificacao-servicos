@@ -2,6 +2,8 @@
 
 SaaS multi-tenant para precificação de serviços da Agência B16, com login por cliente, painel administrativo, almoxarifado, temas claro/escuro, SMTP configurável e sincronização de acesso via webhook da Kiwify.
 
+Também inclui uma Calculadora Marketplace autenticada para Shopee, TikTok Shop, Mercado Livre, Amazon, Magalu e canais personalizados, com análise do preço atual e solução do preço ideal por margem.
+
 ## Stack
 
 - Next.js
@@ -26,6 +28,24 @@ DATABASE_URL='file:./dev.db' npm run db:init
 DATABASE_URL='file:./dev.db' AUTH_SECRET='local-dev-secret-local-dev-secret-local-dev-secret' CREATE_DEMO_USER='true' npm run seed
 DATABASE_URL='file:./dev.db' AUTH_SECRET='local-dev-secret-local-dev-secret-local-dev-secret' NEXT_PUBLIC_APP_URL='http://localhost:3000' npm run dev
 ```
+
+Validações antes de publicar:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+## Calculadora Marketplace
+
+- Rota: `/marketplaces?canal=shopee`
+- Acesso: somente usuários autenticados e ativos.
+- Persistência: apenas na sessão do navegador, separada por marketplace.
+- Feature flags: `src/lib/feature-flags.ts`.
+- Regras, fontes e manutenção: [`docs/marketplace-fees.md`](docs/marketplace-fees.md).
+- Nenhuma tabela ou migração de banco é necessária.
 
 Acesso administrativo:
 

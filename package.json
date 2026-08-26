@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
+    "lint": "eslint .",
+    "test": "tsc -p tsconfig.tests.json && node --test .test-dist/tests/*.test.js",
     "typecheck": "tsc --noEmit",
     "db:init": "prisma generate && node scripts/init-db.mjs",
     "db:generate": "prisma generate",
