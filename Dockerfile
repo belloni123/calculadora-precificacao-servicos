@@ -1,15 +1,15 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN npm install
+RUN npm ci
 
 FROM node:22-alpine AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npx prisma generate
 RUN npm run build
+RUN npm pkg delete devDependencies && npm prune --omit=dev --omit=optional
 
 FROM node:22-alpine AS runner
 WORKDIR /app

@@ -2024,7 +2024,7 @@ input[type="range"] {
 
 .quote-preview-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
@@ -2068,40 +2068,6 @@ input[type="range"] {
 .quote-preview-summary .quote-preview-total strong {
   color: var(--positive);
   font-size: 20px;
-}
-
-.quote-preview-items h3 {
-  margin: 0 0 12px;
-  font-size: 14px;
-}
-
-.quote-preview-table-wrap {
-  overflow-x: auto;
-}
-
-.quote-preview-table-wrap table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.quote-preview-table-wrap th,
-.quote-preview-table-wrap td {
-  border-bottom: 1px solid var(--border);
-  padding: 11px 10px;
-  text-align: left;
-}
-
-.quote-preview-table-wrap th {
-  color: var(--muted);
-  font-size: 10px;
-  text-transform: uppercase;
-}
-
-.quote-preview-table-wrap th:last-child,
-.quote-preview-table-wrap td:last-child {
-  text-align: right;
-  font-weight: 900;
 }
 
 .quote-preview-actions {
@@ -3382,47 +3348,6 @@ input[type="range"] {
 
   .quote-preview-summary > div:last-child {
     border-bottom: 0;
-  }
-
-  .quote-preview-table-wrap table,
-  .quote-preview-table-wrap tbody,
-  .quote-preview-table-wrap tr,
-  .quote-preview-table-wrap td {
-    display: block;
-    width: 100%;
-  }
-
-  .quote-preview-table-wrap thead {
-    display: none;
-  }
-
-  .quote-preview-table-wrap tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 12px;
-    border-bottom: 1px solid var(--border);
-    padding: 12px 0;
-  }
-
-  .quote-preview-table-wrap td {
-    border: 0;
-    padding: 0;
-  }
-
-  .quote-preview-table-wrap td:first-child {
-    font-weight: 900;
-  }
-
-  .quote-preview-table-wrap td:nth-child(2),
-  .quote-preview-table-wrap td:nth-child(3) {
-    grid-column: 1;
-    color: var(--muted);
-  }
-
-  .quote-preview-table-wrap td:last-child {
-    grid-column: 2;
-    grid-row: 1 / 4;
-    align-self: center;
   }
 
   .quote-preview-actions {

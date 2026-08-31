@@ -35,6 +35,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { FinancialGuideModal } from "@/components/FinancialGuideModal";
 import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { ModalShell } from "@/components/ModalShell";
+import { NumericInput } from "@/components/NumericInput";
 import { SupportButton } from "@/components/SupportButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { TutorialModal, TutorialPromptModal } from "@/components/TutorialModal";
@@ -625,6 +626,8 @@ export function DashboardClient({
     setCurrentQuoteId(saved.id);
     setQuotes((current) => [summary, ...current.filter((quote) => quote.id !== saved.id)]);
     setQuoteMessage({ text: currentQuoteId ? "Orçamento atualizado com sucesso." : "Orçamento gerado e salvo com sucesso.", tone: "success" });
+    setTab("quotes");
+    setViewQuote(saved);
   }
 
   async function fetchQuote(id: string) {
@@ -1041,13 +1044,13 @@ export function DashboardClient({
                   <div className="variable-row" key={variable.id}>
                     <input value={variable.label} onChange={(event) => updateVariable(variable.id, { label: event.target.value })} />
                     <div className="percent-input">
-                      <input
+                      <NumericInput
                         type="number"
                         min={0}
                         max={100}
                         step={0.5}
                         value={variable.pct}
-                        onChange={(event) => updateVariable(variable.id, { pct: Number(event.target.value) })}
+                        onValueChange={(value) => updateVariable(variable.id, { pct: value })}
                       />
                       <span>%</span>
                     </div>
@@ -1121,12 +1124,12 @@ export function DashboardClient({
 
                       {cost.category === "almoxarifado" ? (
                         <div className="unit-input">
-                          <input
+                          <NumericInput
                             type="number"
                             min={0}
                             step={1}
                             value={cost.quantityUsed || 0}
-                            onChange={(event) => updateCost(cost.id, { quantityUsed: Number(event.target.value) })}
+                            onValueChange={(value) => updateCost(cost.id, { quantityUsed: value })}
                           />
                           <span>{item ? stockBaseUnit(item) : "un"}</span>
                         </div>
@@ -1144,24 +1147,24 @@ export function DashboardClient({
                       {cost.category === "almoxarifado" ? (
                         <strong className="money-cell">{currency(costLineValue(cost, stock))}</strong>
                       ) : cost.mode === "valor" ? (
-                        <input
+                        <NumericInput
                           className="money-input"
                           type="number"
                           min={0}
                           step={1}
                           value={cost.value}
-                          onChange={(event) => updateCost(cost.id, { value: Number(event.target.value) })}
+                          onValueChange={(value) => updateCost(cost.id, { value })}
                         />
                       ) : (
                         <div className="hours-inputs">
-                          <input type="number" min={0} step={0.5} value={cost.hours} onChange={(event) => updateCost(cost.id, { hours: Number(event.target.value) })} />
+                          <NumericInput type="number" min={0} step={0.5} value={cost.hours} onValueChange={(value) => updateCost(cost.id, { hours: value })} />
                           <span>x</span>
-                          <input
+                          <NumericInput
                             type="number"
                             min={0}
                             step={1}
                             value={cost.hourlyRate}
-                            onChange={(event) => updateCost(cost.id, { hourlyRate: Number(event.target.value) })}
+                            onValueChange={(value) => updateCost(cost.id, { hourlyRate: value })}
                           />
                         </div>
                       )}
@@ -1259,14 +1262,14 @@ export function DashboardClient({
               </div>
               <label className="discount-input">
                 <span>{discountType === "PERCENTAGE" ? "%" : "R$"}</span>
-                <input
+                <NumericInput
                   type="number"
                   min={0}
                   max={discountType === "PERCENTAGE" ? 100 : undefined}
                   step={discountType === "PERCENTAGE" ? 0.5 : 1}
-                  value={discountValue || ""}
+                  value={discountValue}
                   placeholder="0"
-                  onChange={(event) => setDiscountValue(Number(event.target.value))}
+                  onValueChange={setDiscountValue}
                 />
               </label>
               {hasPricingData && discountValue > 0 ? (
@@ -1349,13 +1352,13 @@ export function DashboardClient({
               </button>
               {targetOpen ? (
                 <div className="target-body">
-                  <input
+                  <NumericInput
                     className="large-input"
                     type="number"
                     min={0}
                     placeholder="Valor negociado"
-                    value={targetPrice || ""}
-                    onChange={(event) => setTargetPrice(Number(event.target.value))}
+                    value={targetPrice}
+                    onValueChange={setTargetPrice}
                   />
                   <dl className="breakdown">
                     <div>
@@ -1625,19 +1628,19 @@ export function DashboardClient({
                           </option>
                         ))}
                       </select>
-                      <input
+                      <NumericInput
                         type="number"
                         min={0}
                         step={0.01}
                         value={item.packageQuantity}
-                        onChange={(event) => updateStockDraft(item.id, { packageQuantity: Number(event.target.value) })}
+                        onValueChange={(value) => updateStockDraft(item.id, { packageQuantity: value })}
                       />
-                      <input
+                      <NumericInput
                         type="number"
                         min={0}
                         step={0.01}
                         value={item.packagePrice}
-                        onChange={(event) => updateStockDraft(item.id, { packagePrice: Number(event.target.value) })}
+                        onValueChange={(value) => updateStockDraft(item.id, { packagePrice: value })}
                       />
                       <strong>
                         {currency(unitCost)}/{stockBaseUnit(item)}
@@ -1688,74 +1691,27 @@ export function DashboardClient({
 
             {viewQuote.description ? (
               <section className="quote-preview-description">
-                <span>Descrição do orçamento</span>
+                <span>Escopo do serviço</span>
                 <p>{viewQuote.description}</p>
               </section>
             ) : null}
 
-            <div className="quote-preview-summary">
+            <div className="quote-preview-summary" aria-label="Resumo do valor">
               <div>
-                <span>Preço bruto</span>
+                <span>Valor do serviço</span>
                 <strong>{currency(viewQuote.grossPrice)}</strong>
               </div>
-              <div>
-                <span>
-                  Desconto
-                  {viewQuote.discountType === "PERCENTAGE" ? ` · ${pct(viewQuote.discountValue)}` : ""}
-                </span>
-                <strong>{viewQuote.discountAmount > 0 ? `- ${currency(viewQuote.discountAmount)}` : "Sem desconto"}</strong>
-              </div>
-              <div>
-                <span>Custos diretos</span>
-                <strong>{currency(viewQuote.totalCost)}</strong>
-              </div>
-              <div>
-                <span>Variáveis</span>
-                <strong>{currency(viewQuote.variableAmount)} · {pct(viewQuote.variablePct)}</strong>
-              </div>
-              <div>
-                <span>Lucro real</span>
-                <strong className={viewQuote.profit >= 0 ? "" : "negative"}>
-                  {currency(viewQuote.profit)} · {pct(viewQuote.finalPrice > 0 ? (viewQuote.profit / viewQuote.finalPrice) * 100 : 0)}
-                </strong>
-              </div>
+              {viewQuote.discountAmount > 0 ? (
+                <div>
+                  <span>Desconto</span>
+                  <strong>- {currency(viewQuote.discountAmount)}</strong>
+                </div>
+              ) : null}
               <div className="quote-preview-total">
                 <span>Valor final</span>
                 <strong>{currency(viewQuote.finalPrice)}</strong>
               </div>
             </div>
-
-            <section className="quote-preview-items">
-              <h3>Itens do orçamento</h3>
-              <div className="quote-preview-table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Categoria</th>
-                      <th>Descrição</th>
-                      <th>Composição</th>
-                      <th>Valor</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {viewQuote.costs.map((cost) => (
-                      <tr key={cost.id}>
-                        <td>{categories.find((category) => category.value === cost.category)?.label || "Outro"}</td>
-                        <td>{cost.stockItemName || cost.description || "Sem descrição"}</td>
-                        <td>
-                          {cost.category === "almoxarifado"
-                            ? `${cost.quantityUsed || 0} ${cost.stockBaseUnit || "un"}`
-                            : cost.mode === "horas"
-                              ? `${cost.hours} h × ${currency(cost.hourlyRate)}`
-                              : "Valor direto"}
-                        </td>
-                        <td>{currency(cost.calculatedValue)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
 
             <footer className="quote-preview-actions">
               <button className="btn ghost" type="button" onClick={() => setViewQuote(null)}>

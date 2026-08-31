@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowRight, BarChart3, CheckCircle2, Info, RotateCcw, Sparkles, Target } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { NumericInput } from "@/components/NumericInput";
 import { calculateMarketplace, solveIdealPrice } from "@/lib/marketplace/calculator";
 import { marketplaceMetadata } from "@/lib/marketplace/config";
 import { defaultMarketplaceState } from "@/lib/marketplace/defaults";
@@ -53,7 +54,7 @@ function NumberField({ label, value, onChange, prefix, suffix, step = 0.01, min 
       <span>{label}</span>
       <div className="marketplace-input-wrap">
         {prefix ? <span>{prefix}</span> : null}
-        <input type="number" min={min} step={step} value={Number.isFinite(value) ? value : 0} onChange={(event) => onChange(Number(event.target.value))} />
+        <NumericInput type="number" min={min} step={step} value={value} onValueChange={onChange} />
         {suffix ? <span>{suffix}</span> : null}
       </div>
       {help ? <small>{help}</small> : null}

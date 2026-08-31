@@ -138,8 +138,65 @@ function listingPriceForEffectiveThreshold(state: MarketplaceFormState, effectiv
   return Math.ceil(numerator / retainedBps);
 }
 
+function canUseShopeeReferenceFormula(state: MarketplaceFormState) {
+  return state.marketplace === "shopee" &&
+    state.targetKind === "margin" &&
+    state.quantity === 1 &&
+    state.sellerDiscountCents === 0 &&
+    state.sellerDiscountBps === 0 &&
+    state.shopeeSellerType === "cnpj" &&
+    !state.shopeeCpfSeller &&
+    state.adsBps === 0 &&
+    state.affiliateBps === 0 &&
+    state.logisticsCents === 0 &&
+    state.refundReserveBps === 0 &&
+    state.otherFixedCents === 0 &&
+    state.otherBps === 0 &&
+    state.financingBps === 0 &&
+    state.monthlyPlatformCents === 0 &&
+    state.storageCents === 0 &&
+    state.collectionCents === 0 &&
+    state.pickingCents === 0 &&
+    state.preparationCents === 0;
+}
+
+function solveShopeeReferencePrice(state: MarketplaceFormState, maxPriceCents: number) {
+  const bands = [
+    { min: 0, max: 7_999, commissionBps: 2_000, fixedCents: 400 },
+    { min: 8_000, max: 9_999, commissionBps: 1_400, fixedCents: 1_600 },
+    { min: 10_000, max: 19_999, commissionBps: 1_400, fixedCents: 2_000 },
+    { min: 20_000, max: maxPriceCents, commissionBps: 1_400, fixedCents: 2_600 }
+  ];
+  const costCents = clampInteger(state.unitCostCents) + clampInteger(state.packagingCents);
+  const percentageBps = clampInteger(state.taxesBps) + clampInteger(state.campaignBps) + clampInteger(state.targetMarginBps);
+
+  for (const band of bands) {
+    const denominatorBps = 10_000 - band.commissionBps - percentageBps;
+    if (denominatorBps <= 0) continue;
+
+    const exactPriceCents = ((costCents + band.fixedCents) * 10_000) / denominatorBps;
+    if (exactPriceCents < band.min || exactPriceCents > band.max) continue;
+
+    let priceCents = Math.round(exactPriceCents);
+    if (priceCents < band.min || priceCents <= 0 || priceCents > band.max || priceCents > maxPriceCents) continue;
+
+    let result = calculateMarketplace({ ...state, priceCents });
+    if (result.marginBps < state.targetMarginBps) {
+      priceCents += 1;
+      if (priceCents > band.max || priceCents > maxPriceCents) continue;
+      result = calculateMarketplace({ ...state, priceCents });
+    }
+    return result;
+  }
+
+  return null;
+}
+
 export function solveIdealPrice(state: MarketplaceFormState, maxPriceCents = 100_000_000) {
   if (state.targetKind === "margin" && state.targetMarginBps >= 10_000) return null;
+  if (canUseShopeeReferenceFormula(state)) {
+    return solveShopeeReferencePrice(state, maxPriceCents);
+  }
   const strategy = marketplaceStrategies[state.marketplace];
   const boundaries = strategy.thresholdsCents(state)
     .map((threshold) => listingPriceForEffectiveThreshold(state, threshold))

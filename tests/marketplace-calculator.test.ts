@@ -29,9 +29,9 @@ test("feature flags preservam Tutorial e Marketplace em estados independentes", 
   });
 });
 
-test("Shopee respeita todas as viradas de faixa e a proteção abaixo de R$ 8", () => {
+test("Shopee replica as faixas da calculadora de referência", () => {
   const scenarios = [
-    [700, 490],
+    [700, 540],
     [799, 560],
     [800, 560],
     [7_999, 2_000],
@@ -157,6 +157,17 @@ test("solver procura o menor centavo válido em todos os segmentos de tarifa", (
     const previous = calculateMarketplace({ ...state, priceCents: result.unitPriceCents - 1 });
     assert.ok(previous.marginBps < 2_500 || previous.profitCents < 0);
   }
+});
+
+test("preço ideal da Shopee usa a mesma fórmula e as mesmas viradas da referência", () => {
+  const base = { ...cleanState("shopee"), unitCostCents: 3_500, packagingCents: 0, taxesBps: 600, targetMarginBps: 2_000 };
+  const result = solveIdealPrice(base);
+  assert.equal(result?.unitPriceCents, 7_222);
+  assert.equal(result?.bandLabel, "Até R$ 79,99");
+
+  const boundary = solveIdealPrice({ ...base, unitCostCents: 10_000 });
+  assert.equal(boundary?.unitPriceCents, 21_000);
+  assert.equal(boundary?.bandLabel, "R$ 200 ou mais");
 });
 
 test("solver aceita lucro por unidade e rejeita meta impossível", () => {

@@ -11,26 +11,17 @@ const fee = (key: string, label: string, cents: number, kind: FeeLine["kind"] = 
 function shopee(state: MarketplaceFormState, unitPrice: number): StrategyResult {
   const quantity = state.quantity;
   const percentageBps = unitPrice <= 7_999 ? 2_000 : 1_400;
-  const fixedPerItem =
-    unitPrice < 800
-      ? divideHalfUp(unitPrice, 2)
-      : unitPrice <= 7_999
-        ? 400
-        : unitPrice <= 9_999
-          ? 1_600
-          : unitPrice <= 19_999
-            ? 2_000
-            : 2_600;
+  const fixedPerItem = unitPrice <= 7_999 ? 400 : unitPrice <= 9_999 ? 1_600 : unitPrice <= 19_999 ? 2_000 : 2_600;
   const revenue = unitPrice * quantity;
 
   return {
     fees: [
       fee("shopee-commission", `Comissão Shopee (${percentageBps / 100}%)`, percentOf(revenue, percentageBps)),
-      fee("shopee-fixed", unitPrice < 800 ? "Tarifa fixa limitada a 50% do item" : "Tarifa fixa Shopee", fixedPerItem * quantity),
+      fee("shopee-fixed", "Tarifa fixa Shopee", fixedPerItem * quantity),
       fee("shopee-campaign", "Campanha opcional", percentOf(revenue, state.campaignBps), "marketing"),
       fee("shopee-cpf", "Adicional de vendedor CPF", state.shopeeSellerType === "cpf" && state.shopeeCpfSeller ? 300 * quantity : 0)
     ],
-    bandLabel: unitPrice < 800 ? "Abaixo de R$ 8" : unitPrice <= 7_999 ? "R$ 8 a R$ 79,99" : unitPrice <= 9_999 ? "R$ 80 a R$ 99,99" : unitPrice <= 19_999 ? "R$ 100 a R$ 199,99" : "R$ 200 ou mais",
+    bandLabel: unitPrice <= 7_999 ? "Até R$ 79,99" : unitPrice <= 9_999 ? "R$ 80 a R$ 99,99" : unitPrice <= 19_999 ? "R$ 100 a R$ 199,99" : "R$ 200 ou mais",
     insights: [
       unitPrice >= 50_000
         ? "Subsídio Pix informado pela Shopee: 8% para itens a partir de R$ 500 (não tratado como receita)."
@@ -262,7 +253,7 @@ function custom(state: MarketplaceFormState, unitPrice: number): StrategyResult 
 }
 
 export const marketplaceStrategies: Record<MarketplaceSlug, MarketplaceStrategy> = {
-  shopee: { slug: "shopee", label: "Shopee", thresholdsCents: () => [800, 8_000, 10_000, 20_000], calculate: shopee },
+  shopee: { slug: "shopee", label: "Shopee", thresholdsCents: () => [8_000, 10_000, 20_000], calculate: shopee },
   "tiktok-shop": { slug: "tiktok-shop", label: "TikTok Shop", thresholdsCents: () => [5_000], calculate: tiktok },
   "mercado-livre": { slug: "mercado-livre", label: "Mercado Livre", thresholdsCents: () => [], calculate: mercadoLivre },
   amazon: { slug: "amazon", label: "Amazon", thresholdsCents: () => [4_000, 10_000, 20_000], calculate: amazon },

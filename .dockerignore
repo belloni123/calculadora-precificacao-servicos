@@ -1,0 +1,11 @@
+.git
+.github
+.next
+.test-dist
+node_modules
+*.log
+.env
+.env.*
+data
+prisma/*.db
+prisma/*.db-journal
