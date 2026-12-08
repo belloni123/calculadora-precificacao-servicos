@@ -136,6 +136,10 @@ curl -X POST https://calculadora.agenciab16.com.br/api/public/v1/customers \
   }'
 ```
 
+## Cadastro do Vai e Faz
+
+`POST /api/public/v1/vai-faz/customers` aceita `email`, `name` e `accessEndsAt` em ISO 8601, com uma chave da API aberta com escopo `customers:write`. O endpoint cria a conta e seu espaço de trabalho na mesma transação e usa o SMTP para entregar a senha temporária. Se o e-mail já estiver cadastrado, retorna `existing` sem atualizar a conta. A resposta `welcome_uncertain` indica que a conta foi criada e o e-mail precisa de conferência.
+
 ## SMTP
 
 O painel `Configurações` permite cadastrar SMTP no estilo de um painel operacional:
