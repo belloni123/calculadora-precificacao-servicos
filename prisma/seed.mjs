@@ -48,79 +48,51 @@ async function upsertSetting(key, value) {
   });
 }
 
-async function ensureAdminTenant(email, name) {
-  return prisma.tenant.upsert({
-    where: { email },
-    create: {
-      name,
-      email,
-      status: "ACTIVE",
-      accessStartsAt: new Date(),
-      accessEndsAt: null
-    },
-    update: {
-      name,
-      status: "ACTIVE",
-      accessEndsAt: null
+async function createAdminIfMissing(email, password, name) {
+  const existing = await prisma.user.findUnique({ where: { email }, select: { role: true } });
+  if (existing) {
+    if (existing.role !== "ADMIN") {
+      throw new Error("O e-mail administrativo já pertence a um usuário sem esse perfil.");
     }
+    return;
+  }
+  if (!password || password.trim().length < 14 || Buffer.byteLength(password) > 72) {
+    throw new Error("Configure uma senha administrativa com pelo menos 14 caracteres e até 72 bytes.");
+  }
+  const passwordHash = await bcrypt.hash(password, 12);
+  await prisma.$transaction(async (tx) => {
+    const tenant = await tx.tenant.upsert({
+      where: { email },
+      create: { name, email, status: "ACTIVE", accessStartsAt: new Date(), accessEndsAt: null },
+      update: {}
+    });
+    await tx.user.create({
+      data: { tenantId: tenant.id, email, name, passwordHash, role: "ADMIN", status: "ACTIVE" }
+    });
   });
 }
 
 async function main() {
-  await Promise.all(Object.entries(defaults).map(([key, value]) => upsertSetting(key, value)));
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (!adminEmail) throw new Error("Configure ADMIN_EMAIL para inicializar a calculadora.");
+  await createAdminIfMissing(adminEmail, process.env.ADMIN_PASSWORD, "Felipe Belloni");
 
-  const adminEmail = process.env.ADMIN_EMAIL || "felipe@agenciab16.com.br";
-  const adminPassword = process.env.ADMIN_PASSWORD || "ChangeMe@123456789";
-  const adminHash = await bcrypt.hash(adminPassword, 12);
-  const adminTenant = await ensureAdminTenant(adminEmail.toLowerCase(), "Felipe Belloni");
-
-  await prisma.user.upsert({
-    where: { email: adminEmail.toLowerCase() },
-    create: {
-      tenantId: adminTenant.id,
-      email: adminEmail.toLowerCase(),
-      name: "Felipe Belloni",
-      passwordHash: adminHash,
-      role: "ADMIN",
-      status: "ACTIVE"
-    },
-    update: {
-      tenantId: adminTenant.id,
-      role: "ADMIN",
-      status: "ACTIVE"
-    }
-  });
-
-  const additionalAdminEmail = process.env.ADDITIONAL_ADMIN_EMAIL?.trim().toLowerCase();
-  const additionalAdminPassword = process.env.ADDITIONAL_ADMIN_PASSWORD;
-  const additionalAdminName = process.env.ADDITIONAL_ADMIN_NAME?.trim() || "Administrador";
-
-  if (additionalAdminEmail && additionalAdminPassword) {
-    const additionalAdminHash = await bcrypt.hash(additionalAdminPassword, 12);
-    const additionalAdminTenant = await ensureAdminTenant(additionalAdminEmail, additionalAdminName);
-    await prisma.user.upsert({
-      where: { email: additionalAdminEmail },
-      create: {
-        tenantId: additionalAdminTenant.id,
-        email: additionalAdminEmail,
-        name: additionalAdminName,
-        passwordHash: additionalAdminHash,
-        role: "ADMIN",
-        status: "ACTIVE",
-        mustChangePassword: false
-      },
-      update: {
-        tenantId: additionalAdminTenant.id,
-        name: additionalAdminName,
-        passwordHash: additionalAdminHash,
-        role: "ADMIN",
-        status: "ACTIVE",
-        mustChangePassword: false
-      }
-    });
+  const additionalEmail = process.env.ADDITIONAL_ADMIN_EMAIL?.trim().toLowerCase();
+  if (additionalEmail && process.env.ADDITIONAL_ADMIN_PASSWORD) {
+    await createAdminIfMissing(
+      additionalEmail,
+      process.env.ADDITIONAL_ADMIN_PASSWORD,
+      process.env.ADDITIONAL_ADMIN_NAME?.trim() || "Administrador"
+    );
   }
 
-  if (process.env.CREATE_DEMO_USER === "true") {
+  await Promise.all(Object.entries(defaults).map(([key, value]) => upsertSetting(key, value)));
+
+  if (process.env.CREATE_DEMO_USER === "true" && process.env.NODE_ENV !== "production") {
+    const demoPassword = process.env.DEMO_PASSWORD;
+    if (!demoPassword || demoPassword.trim().length < 14 || Buffer.byteLength(demoPassword) > 72) {
+      throw new Error("Configure DEMO_PASSWORD com pelo menos 14 caracteres e até 72 bytes.");
+    }
     const demoTenant = await prisma.tenant.upsert({
       where: { email: "cliente@exemplo.com" },
       create: {
@@ -133,7 +105,7 @@ async function main() {
       update: {}
     });
 
-    const demoHash = await bcrypt.hash("Cliente@123456", 12);
+    const demoHash = await bcrypt.hash(demoPassword, 12);
     await prisma.user.upsert({
       where: { email: "cliente@exemplo.com" },
       create: {

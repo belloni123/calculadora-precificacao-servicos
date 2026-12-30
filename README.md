@@ -22,10 +22,12 @@ Também inclui uma Calculadora Marketplace autenticada para Shopee, TikTok Shop,
 
 ## Rodar localmente
 
+Antes do primeiro seed, defina `ADMIN_EMAIL` e `ADMIN_PASSWORD` no ambiente do terminal. Use uma senha individual de pelo menos 14 caracteres e até 72 bytes.
+
 ```bash
 npm install
 DATABASE_URL='file:./dev.db' npm run db:init
-DATABASE_URL='file:./dev.db' AUTH_SECRET='local-dev-secret-local-dev-secret-local-dev-secret' CREATE_DEMO_USER='true' npm run seed
+DATABASE_URL='file:./dev.db' AUTH_SECRET='local-dev-secret-local-dev-secret-local-dev-secret' npm run seed
 DATABASE_URL='file:./dev.db' AUTH_SECRET='local-dev-secret-local-dev-secret-local-dev-secret' NEXT_PUBLIC_APP_URL='http://localhost:3000' npm run dev
 ```
 
@@ -49,9 +51,9 @@ npm run build
 
 Acesso administrativo:
 
-- Admin: `felipe@agenciab16.com.br`
-- A senha deve ser definida em `ADMIN_PASSWORD` no Coolify. O banco local desta pasta já foi atualizado com a senha informada na conversa.
-- Cliente demo, quando `CREATE_DEMO_USER=true`: `cliente@exemplo.com` / `Cliente@123456`
+- Defina `ADMIN_EMAIL` e `ADMIN_PASSWORD` no ambiente antes do primeiro seed. A senha deve ter ao menos 14 caracteres e até 72 bytes.
+- O seed preserva a senha e o estado de contas existentes. Para trocar uma senha existente, use a recuperação de acesso.
+- A conta de demonstração só pode ser criada fora de produção, com `CREATE_DEMO_USER=true` e `DEMO_PASSWORD` individual.
 
 ## Deploy no Coolify
 
@@ -66,7 +68,7 @@ AUTH_SECRET=gere-com-openssl-rand-hex-32
 SETTINGS_ENCRYPTION_KEY=gere-outro-valor-com-openssl-rand-hex-32
 NEXT_PUBLIC_APP_URL=https://calculadora.agenciab16.com.br
 ADMIN_EMAIL=felipe@agenciab16.com.br
-ADMIN_PASSWORD=defina-como-secret-no-coolify
+ADMIN_PASSWORD=
 CREATE_DEMO_USER=false
 ```
 
